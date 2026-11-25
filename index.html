@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Sibem • MCTI — Assistente Virtual da Lei do Bem</title>
+    <title>Sibem • UFF / MCTI — Assistente Virtual da Lei do Bem</title>
   </head>
   <body>
     <div id="app">
@@ -15,17 +15,18 @@
             alt="Sibem — Assistente Virtual do MCTI sobre a Lei do Bem"
           />
           <canvas id="avatar-canvas" width="768" height="768"></canvas>
-          <span id="live-pill" class="live-pill hidden">● AO VIVO</span>
-          <span id="gaze-pill" class="gaze-pill hidden">👁️ Olhando para você</span>
+          <span id="live-pill" class="live-pill hidden" data-icon="live">AO VIVO</span>
+          <span id="gaze-pill" class="gaze-pill hidden" data-icon="eye">Olhando para você</span>
           <button
             id="audience-pill"
             class="audience-pill hidden"
             type="button"
             title="Perfil de atendimento (clique para alternar)"
+            data-icon="adult"
           >
-            🧑 Adulto
+            Adulto
           </button>
-          <span id="gesture-pill" class="gesture-pill hidden">👍 Joinha!</span>
+          <span id="gesture-pill" class="gesture-pill hidden" data-icon="thumbUp">Joinha!</span>
         </div>
 
         <aside id="avatar-dock" class="avatar-dock hidden" aria-label="Assistente"></aside>
@@ -39,8 +40,10 @@
         <header class="hud-top">
           <div class="brand-pill">
             <span class="dot" id="status-dot"></span>
+            <img src="/uff-logo.png" alt="UFF" class="brand-uff-logo" />
+            <span class="brand-sep" aria-hidden="true"></span>
             <div>
-              <div class="brand-title" id="brand-title">Sibem • MCTI</div>
+              <div class="brand-title" id="brand-title">Sibem • UFF / MCTI</div>
               <div class="brand-sub" id="brand-sub">Assistente Virtual • Lei do Bem</div>
             </div>
           </div>
@@ -49,28 +52,144 @@
             <span id="status-badge" class="status-badge">Aguardando</span>
 
             <button
+              id="quiz-btn"
+              class="btn btn-toggle"
+              type="button"
+              title="Abrir Quiz Interativo da 23ª SNCT"
+              data-icon="quiz"
+            >
+              Quiz
+            </button>
+
+            <button
+              id="sim-btn"
+              class="btn btn-toggle"
+              type="button"
+              title="Abrir Simulador Educativo da Lei do Bem"
+              data-icon="simulator"
+            >
+              Simulador
+            </button>
+
+            <button
+              id="ptt-btn"
+              class="btn btn-toggle active"
+              type="button"
+              title="Modo Push-to-Talk para ambientes barulhentos (segure Espaço ou o botão de microfone para falar). Clique para alternar para escuta contínua."
+              data-icon="mic"
+            >
+              PTT (Espaço)
+            </button>
+
+            <button
               id="camera-btn"
               class="btn btn-toggle"
               type="button"
               title="Ligar câmera para atendimento interativo"
+              data-icon="cameraOff"
             >
-              📷 Câmera: OFF
+              Câmera: OFF
             </button>
 
             <button
               id="fullscreen-btn"
               class="btn btn-ghost"
               type="button"
-              title="Alternar tela cheia"
+              title="Alternar modo TV 16:9 em tela cheia"
+              data-icon="tv"
             >
-              ⛶ Expandir
+              TV 16:9
             </button>
 
-            <button id="live-btn" class="btn btn-accent" type="button">
-              ● Iniciar Conversa
+            <button id="live-btn" class="btn btn-accent" type="button" data-icon="live">
+              Iniciar Conversa
             </button>
           </div>
         </header>
+
+        <aside id="quiz-panel" class="quiz-panel hidden" aria-label="Quiz Interativo">
+          <div class="quiz-header">
+            <div class="quiz-badges">
+              <span class="quiz-cat" id="quiz-cat" data-icon="quiz">Quiz 23ª SNCT</span>
+              <span class="quiz-stars" id="quiz-stars" data-icon="star">0</span>
+            </div>
+            <button id="quiz-close-btn" class="quiz-close" type="button" title="Fechar Quiz" data-icon="close" aria-label="Fechar Quiz"></button>
+          </div>
+          <div id="quiz-feedback" class="quiz-feedback hidden"></div>
+          <div id="quiz-question" class="quiz-question"></div>
+          <div id="quiz-options" class="quiz-options"></div>
+          <div class="quiz-footer">
+            <span class="quiz-hint" data-icon="mic">Fale ou clique na opção</span>
+            <button id="quiz-skip-btn" class="quiz-skip" type="button" data-icon="skip">Pular</button>
+          </div>
+        </aside>
+
+        <aside id="simulator-panel" class="quiz-panel sim-panel hidden" aria-label="Simulador Educativo da Lei do Bem">
+          <div class="quiz-header">
+            <div class="quiz-badges">
+              <span class="quiz-cat" data-icon="simulator">Simulador Lei do Bem</span>
+              <span class="sim-badge" id="sim-status-badge" data-icon="check">3 passos</span>
+            </div>
+            <button id="sim-close-btn" class="quiz-close" type="button" title="Fechar Simulador" data-icon="close" aria-label="Fechar Simulador"></button>
+          </div>
+          <div class="sim-checklist">
+            <label class="sim-check">
+              <input type="checkbox" id="sim-step-1" checked />
+              <span><strong>1. Lucro Real</strong> + lucro fiscal + CND em dia</span>
+            </label>
+            <label class="sim-check">
+              <input type="checkbox" id="sim-step-2" checked />
+              <span><strong>2. Incerteza tecnológica</strong> além da rotina operacional</span>
+            </label>
+            <label class="sim-check">
+              <input type="checkbox" id="sim-step-3" checked />
+              <span><strong>3. Equipe e controle</strong> contábil de PD&amp;I no Brasil</span>
+            </label>
+          </div>
+          <div class="sim-calc">
+            <label class="sim-label" for="sim-invest-input">Investimento anual em PD&amp;I (R$)</label>
+            <div class="sim-presets">
+              <button type="button" class="sim-preset" data-val="200000">200 mil</button>
+              <button type="button" class="sim-preset active" data-val="500000">500 mil</button>
+              <button type="button" class="sim-preset" data-val="1000000">1 milhão</button>
+              <button type="button" class="sim-preset" data-val="5000000">5 milhões</button>
+            </div>
+            <input id="sim-invest-input" class="sim-input" type="number" min="0" step="50000" value="500000" />
+            <div class="sim-result" id="sim-result">
+              <div class="sim-row">
+                <span>Exclusão 60% (~20,4%)</span>
+                <strong id="sim-eco-60">R$ 102.000</strong>
+              </div>
+              <div class="sim-row">
+                <span>Exclusão 80% (~27,2%)</span>
+                <strong id="sim-eco-80">R$ 136.000</strong>
+              </div>
+            </div>
+            <p class="sim-disclaimer">Estimativa educativa (Guia UFF/MCTI 2026). Avaliação oficial pelo FORMP&amp;D.</p>
+          </div>
+          <button id="sim-ask-btn" class="btn btn-accent sim-ask-btn" type="button" data-icon="chat">
+            Explicar meu resultado com a Sibem
+          </button>
+        </aside>
+
+        <a
+          id="qr-card"
+          class="qr-card"
+          href="https://www.gov.br/mcti/pt-br/acompanhe-o-mcti/lei-do-bem"
+          target="_blank"
+          rel="noopener noreferrer"
+          title="Aponte a câmera do celular para acessar o Portal Oficial da Lei do Bem (MCTI)"
+        >
+          <img src="/qr-lei-do-bem.png" alt="QR Code Portal Oficial da Lei do Bem MCTI" />
+          <div class="qr-meta">
+            <strong>Guia Lei do Bem</strong>
+            <span>MCTI • FORMP&amp;D</span>
+          </div>
+        </a>
+
+        <div id="attract-pill" class="attract-pill hidden" data-icon="wave">
+          Chegue perto! Fale comigo ou jogue o Quiz da 23ª SNCT
+        </div>
 
         <div id="banner" class="banner hidden">
           <div class="spinner"></div>
@@ -80,7 +199,7 @@
         <section class="hud-bottom">
           <div id="transcript-box" class="transcript-box">
             <div class="transcript-meta">
-              <span class="transcript-tag" id="topic-tag">MCTI • Guia da Lei do Bem 2026</span>
+              <span class="transcript-tag" id="topic-tag">Espaço Lei do Bem • 23ª SNCT (UFF / MCTI)</span>
               <span class="mic-state" id="mic-state"></span>
             </div>
             <p id="transcript-text">
@@ -89,8 +208,8 @@
           </div>
 
           <div class="chips" id="chips">
-            <button class="chip" data-q="Como funciona o trabalho do MCTI com a Lei do Bem e os números do Guia 2026?">
-              🏛️ Trabalho do MCTI e Lei do Bem
+            <button class="chip" data-icon="building" data-q="Como funciona o trabalho do MCTI com a Lei do Bem e os números do Guia 2026?">
+              Trabalho do MCTI e Lei do Bem
             </button>
             <button class="chip" data-q="Qual é a Regra de Ouro da PD&I segundo o Guia MCTI/UFF?">
               Regra de Ouro PD&amp;I
@@ -109,19 +228,19 @@
               class="btn btn-icon"
               type="button"
               title="Pausar ou retomar microfone"
-            >
-              🎤
-            </button>
+              data-icon="mic"
+              aria-label="Microfone"
+            ></button>
             <input
               id="prompt-input"
               type="text"
               placeholder="Escreva sua pergunta sobre a Lei do Bem ou MCTI..."
               autocomplete="off"
             />
-            <button id="interrupt-btn" class="btn btn-ghost hidden" type="button">
+            <button id="interrupt-btn" class="btn btn-ghost hidden" type="button" data-icon="stop">
               Parar fala
             </button>
-            <button id="send-btn" class="btn btn-accent" type="submit">
+            <button id="send-btn" class="btn btn-accent" type="submit" data-icon="send">
               Enviar
             </button>
           </form>

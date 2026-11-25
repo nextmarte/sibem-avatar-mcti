@@ -1,0 +1,114 @@
+{
+  "evento": "23ª Semana Nacional de Ciência e Tecnologia (23ª SNCT)",
+  "tema": "Ciência Delas",
+  "descricao_tema": "Valoriza o protagonismo, a participação e as contribuições de meninas e mulheres na ciência, na tecnologia e na inovação no Brasil.",
+  "local_geral": "Esplanada dos Ministérios, Brasília (DF)",
+  "nosso_estande": "Espaço Lei do Bem (UFF em parceria com o MCTI), dentro do Pavilhão da 23ª SNCT na Esplanada dos Ministérios, em Brasília",
+  "periodo": "23 a 29 de novembro de 2026 (abertura oficial em 23/11 às 17h; feira de estandes de 24/11 a 29/11)",
+  "dias": [
+    {
+      "date": "2026-11-23",
+      "label": "Segunda-feira (23/11)",
+      "atividades": [
+        { "start": "17:00", "end": "20:00", "hora": "17h", "atividade": "Abertura oficial da 23ª SNCT", "local": "Palácio do Planalto ou Galpão Cultural da SNCT, gramado central em frente ao MCTI (a confirmar)" }
+      ]
+    },
+    {
+      "date": "2026-11-24",
+      "label": "Terça-feira (24/11)",
+      "atividades": [
+        { "start": "07:00", "end": "12:00", "hora": "7h - 12h", "atividade": "Encontro Aliança Lusófona — Ciência e Tecnologia para a Soberania e Segurança Alimentar e Nutricional (CPLP)", "local": "Auditório do MCTI (Prédio do MCTI)" },
+        { "start": "09:00", "end": "17:00", "hora": "9h - 17h", "atividade": "Feira de Estandes da 23ª SNCT (incluindo o Espaço Lei do Bem)", "local": "Pavilhão da 23ª SNCT" },
+        { "start": "09:00", "end": "17:00", "hora": "9h - 17h", "atividade": "Exposição de trabalhos do Circuito de Ciências de Escolas Públicas do DF", "local": "Estandes do Circuito DF no Pavilhão da 23ª SNCT" },
+        { "start": "09:00", "end": "17:00", "hora": "9h - 17h", "atividade": "Mostra Nacional de Feiras de Ciência", "local": "Estande Pop Ciência" },
+        { "start": "09:00", "end": "09:30", "hora": "9h - 9h30", "atividade": "Encontro Meninas nas Ciências Exatas, Engenharias e Computação (CNPq/MCTI)", "local": "Galpão Cultural da 23ª SNCT" },
+        { "start": "09:30", "end": "17:00", "hora": "9h30 - 17h", "atividade": "Festival de Filmes de Ciência", "local": "Cineminha da SNCT" },
+        { "start": "10:00", "end": "11:00", "hora": "10h - 11h", "atividade": "Solenidade Nacional de Premiação da Olimpíada Nacional de Ciências (ONC)", "local": "Auditório da 23ª SNCT" },
+        { "start": "13:00", "end": "13:30", "hora": "13h - 13h30", "atividade": "Abertura oficial da Exposição do Estande Dinossauros Brasileiros", "local": "Galpão Cultural da 23ª SNCT" },
+        { "start": "13:00", "end": "15:00", "hora": "13h - 15h", "atividade": "Lançamento do livro Turma da Ciência e bate-papo com os autores Carlos Ruas e Gui Bon", "local": "Auditório da 23ª SNCT" },
+        { "start": "13:00", "end": "17:00", "hora": "13h - 17h", "atividade": "Apresentação do Manual de Comunicação para Equidade e Igualdade de Gênero (MMA)", "local": "Auditório da 23ª SNCT" },
+        { "start": "14:00", "end": "16:00", "hora": "14h - 16h", "atividade": "Tarde Circular: Seminário Mulheres na Economia Circular (Tema: Design Circular)", "local": "Auditório do MCTI" },
+        { "start": "15:00", "end": "17:00", "hora": "15h - 17h", "atividade": "Apresentação dos resultados da Ação Interministerial Saúde com Ciência", "local": "Pavilhão da 23ª SNCT" }
+      ]
+    },
+    {
+      "date": "2026-11-25",
+      "label": "Quarta-feira (25/11)",
+      "atividades": [
+        { "start": "07:00", "end": "12:00", "hora": "7h - 12h", "atividade": "Encontro Aliança Lusófona — Ciência e Tecnologia para a Soberania e Segurança Alimentar e Nutricional (CPLP)", "local": "Sala dos Conselhos (Prédio do MCTI)" },
+        { "start": "09:00", "end": "21:00", "hora": "9h - 21h", "atividade": "Feira de Estandes da 23ª SNCT (horário estendido até 21h!)", "local": "Pavilhão da 23ª SNCT" },
+        { "start": "09:00", "end": "21:00", "hora": "9h - 21h", "atividade": "Exposição do Circuito de Ciências de Escolas Públicas do DF (incluindo EJA das 19h às 21h)", "local": "Estandes do Circuito DF no Pavilhão da 23ª SNCT" },
+        { "start": "09:00", "end": "17:00", "hora": "9h - 17h", "atividade": "Mostra Nacional de Feiras de Ciência", "local": "Estande Pop Ciência" },
+        { "start": "09:00", "end": "18:00", "hora": "9h - 18h", "atividade": "Encontro das Unidades de Pesquisa do MCTI (SPEO/SEXEC)", "local": "Auditório da 23ª SNCT" },
+        { "start": "09:30", "end": "17:00", "hora": "9h30 - 17h", "atividade": "Festival de Filmes de Ciência", "local": "Cineminha da SNCT" },
+        { "start": "14:00", "end": "15:00", "hora": "14h - 15h", "atividade": "Entrega de medalhas científicas da Olimpíada Nacional de Ciências (ONC)", "local": "Galpão Cultural da 23ª SNCT" },
+        { "start": "15:00", "end": "18:00", "hora": "15h - 18h", "atividade": "Entrega de medalhas científicas da Olimpíada Brasileira de Astronomia e Astronáutica (OBA)", "local": "Galpão Cultural da 23ª SNCT" },
+        { "start": "18:00", "end": "21:30", "hora": "18h - 21h30", "atividade": "Evento alusivo ao Ano Internacional da Mulher Agricultora: Desafios para a agricultura familiar", "local": "Auditório Master da Tenda da 23ª SNCT na Esplanada dos Ministérios" },
+        { "start": "19:30", "end": "20:30", "hora": "19h30 - 20h30", "atividade": "Teatro Científico Marta Vanucci — Aos mares do mundo", "local": "Embaixada da Itália" }
+      ]
+    },
+    {
+      "date": "2026-11-26",
+      "label": "Quinta-feira (26/11)",
+      "atividades": [
+        { "start": "09:00", "end": "17:00", "hora": "9h - 17h", "atividade": "Feira de Estandes da 23ª SNCT", "local": "Pavilhão da 23ª SNCT" },
+        { "start": "09:00", "end": "17:00", "hora": "9h - 17h", "atividade": "Exposição do Circuito de Ciências de Escolas Públicas do DF", "local": "Estandes do Circuito DF no Pavilhão da 23ª SNCT" },
+        { "start": "09:00", "end": "17:00", "hora": "9h - 17h", "atividade": "Mostra Nacional de Feiras de Ciência", "local": "Estande Pop Ciência" },
+        { "start": "09:00", "end": "17:00", "hora": "9h - 17h", "atividade": "II Seminário do Sistema Nacional de Laboratórios de Tecnologia Assistiva (SisAssistiva)", "local": "Auditório do MCTI (Prédio do MCTI)" },
+        { "start": "09:30", "end": "17:00", "hora": "9h30 - 17h", "atividade": "Festival de Filmes de Ciência", "local": "Cineminha da SNCT" },
+        { "start": "10:00", "end": "12:00", "hora": "10h - 12h", "atividade": "Roda de conversa Mulheres que fazem ciência: 33 anos de luta, conquistas e trajetórias", "local": "Espaço dos Saberes" },
+        { "start": "10:00", "end": "12:00", "hora": "10h - 12h", "atividade": "Apresentação do Manual de Comunicação para Equidade e Igualdade de Gênero do Ministério das Mulheres", "local": "Auditório da 23ª SNCT" },
+        { "start": "10:00", "end": "11:00", "hora": "10h - 11h", "atividade": "Sessão de autógrafos da Vencedora do Concurso de Desenhos da 23ª SNCT", "local": "Estande Pop Ciência" },
+        { "start": "10:00", "end": "11:00", "hora": "10h - 11h", "atividade": "Painel: 35 anos da Lei de TICs", "local": "Galpão Cultural da 23ª SNCT" },
+        { "start": "11:00", "end": "12:00", "hora": "11h - 12h", "atividade": "Painel: Capacitação e Mulheres nas TICs", "local": "Galpão Cultural da 23ª SNCT" },
+        { "start": "14:30", "end": "16:30", "hora": "14h30 - 16h30", "atividade": "Exibição do filme Se não nós, quem? (CNEN) seguida de roda de conversa", "local": "Auditório da 23ª SNCT" },
+        { "start": "17:00", "end": "18:00", "hora": "17h - 18h", "atividade": "Teatro Científico Marta Vanucci — Aos mares do mundo", "local": "Auditório da 23ª SNCT" },
+        { "start": "18:00", "end": "20:30", "hora": "18h - 20h30", "atividade": "Entrega do Prêmio Pop Ciência", "local": "Galpão Cultural da 23ª SNCT" }
+      ]
+    },
+    {
+      "date": "2026-11-27",
+      "label": "Sexta-feira (27/11)",
+      "atividades": [
+        { "start": "09:00", "end": "17:00", "hora": "9h - 17h", "atividade": "Feira de Estandes da 23ª SNCT", "local": "Pavilhão da 23ª SNCT" },
+        { "start": "09:00", "end": "17:00", "hora": "9h - 17h", "atividade": "Exposição do Circuito de Ciências de Escolas Públicas do DF", "local": "Estandes do Circuito DF no Pavilhão da 23ª SNCT" },
+        { "start": "09:00", "end": "17:00", "hora": "9h - 17h", "atividade": "Mostra Nacional de Feiras de Ciência", "local": "Estande Pop Ciência" },
+        { "start": "09:00", "end": "17:00", "hora": "9h - 17h", "atividade": "Encontro de Clubes de Ciências", "local": "Auditório da 23ª SNCT" },
+        { "start": "09:00", "end": "18:00", "hora": "9h - 18h", "atividade": "7º Seminário Internacional ODIS (IBICT) — Desafios da Informação na Contemporaneidade", "local": "Auditório do MCTI (Prédio do MCTI)" },
+        { "start": "09:00", "end": "12:00", "hora": "9h - 12h", "atividade": "Seminário Programa Caça Asteroides 2026", "local": "Galpão Cultural da 23ª SNCT" },
+        { "start": "09:30", "end": "17:00", "hora": "9h30 - 17h", "atividade": "Festival de Filmes de Ciência", "local": "Cineminha da SNCT" },
+        { "start": "13:30", "end": "16:30", "hora": "13h30 - 16h30", "atividade": "Entrega das Medalhas Caça Asteroides", "local": "Galpão Cultural da 23ª SNCT" },
+        { "start": "15:00", "end": "17:00", "hora": "15h - 17h", "atividade": "Encontro com Influenciadoras", "local": "Espaço dos Saberes" },
+        { "start": "16:00", "end": "17:00", "hora": "16h - 17h", "atividade": "Teatro científico Aos Mares do Mundo — Encontro de Clubes de Ciências", "local": "Auditório da 23ª SNCT" },
+        { "start": "19:00", "end": "21:00", "hora": "19h - 21h", "atividade": "Abertura do Encontro de Meninas Estudantes da UBES (EME) — 20 anos da Lei Maria da Penha", "local": "Galpão Cultural da 23ª SNCT" },
+        { "start": "21:00", "end": "23:00", "hora": "21h", "atividade": "Shows Musicais público adulto SNCT — Festival Circus Edição Especial EME", "local": "Galpão Cultural da 23ª SNCT" }
+      ]
+    },
+    {
+      "date": "2026-11-28",
+      "label": "Sábado (28/11)",
+      "atividades": [
+        { "start": "09:00", "end": "17:00", "hora": "9h - 17h", "atividade": "Feira de Estandes da 23ª SNCT", "local": "Pavilhão da 23ª SNCT" },
+        { "start": "09:00", "end": "17:00", "hora": "9h - 17h", "atividade": "Mostra Nacional de Feiras de Ciência e Apresentação de projetos científicos da educação básica", "local": "Estande Pop Ciência" },
+        { "start": "09:00", "end": "12:00", "hora": "9h - 12h", "atividade": "EME da UBES — Painéis Temáticos (Meninas na CTI, educação, cultura, esporte, política e enfrentamento ao machismo)", "local": "Galpão Cultural, Quadra Poliesportiva, Espaço dos Saberes e Pop Ciência" },
+        { "start": "09:30", "end": "17:00", "hora": "9h30 - 17h", "atividade": "Festival de Filmes de Ciência", "local": "Cineminha da SNCT" },
+        { "start": "09:30", "end": "12:00", "hora": "9h30 - 12h", "atividade": "Exposição de trabalhos científicos do Encontro de Clubes de Ciências", "local": "Estandes do Circuito DF no Pavilhão da 23ª SNCT" },
+        { "start": "14:00", "end": "17:00", "hora": "14h - 17h", "atividade": "Encontro Nacional de Clubes de Ciência", "local": "Auditório da 23ª SNCT" },
+        { "start": "14:00", "end": "17:00", "hora": "14h - 17h", "atividade": "EME em movimento da UBES — Experiências imersivas", "local": "Galpão Cultural, Quadra Poliesportiva e Espaço dos Saberes" },
+        { "start": "20:00", "end": "22:30", "hora": "20h", "atividade": "Shows musicais para público juvenil — SNCT / UBES Grande apresentação artística", "local": "Galpão Cultural da 23ª SNCT" }
+      ]
+    },
+    {
+      "date": "2026-11-29",
+      "label": "Domingo (29/11)",
+      "atividades": [
+        { "start": "09:30", "end": "17:00", "hora": "9h30 - 17h", "atividade": "Festival de Filmes de Ciência", "local": "Cineminha da SNCT" },
+        { "start": "10:00", "end": "16:00", "hora": "10h - 16h", "atividade": "Feira de Estandes da 23ª SNCT", "local": "Pavilhão da 23ª SNCT" },
+        { "start": "10:00", "end": "16:00", "hora": "10h - 16h", "atividade": "Exposição Programa Mais Ciência nas Escolas no Distrito Federal", "local": "Estande Pop Ciência" },
+        { "start": "10:00", "end": "16:00", "hora": "10h - 16h", "atividade": "Encontro de Mulheres da UBES (EME) — Plenária final", "local": "Galpão Cultural da SNCT" },
+        { "start": "10:30", "end": "11:00", "hora": "10h30 - 11h", "atividade": "Painel A Ciência é Dela: Caçando Asteroides com a Nicolinha e os Caçadores do Brasil", "local": "Galpão Cultural da 23ª SNCT" },
+        { "start": "16:00", "end": "17:30", "hora": "16h", "atividade": "Show Infantil de encerramento", "local": "Galpão Cultural da 23ª SNCT" }
+      ]
+    }
+  ]
+}

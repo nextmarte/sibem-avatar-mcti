@@ -23,3 +23,6 @@ public/_custom_portrait.jpg
 .DS_Store
 Thumbs.db
 *.log
+logs/
+logs_baixados/
+*.zip

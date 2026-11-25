@@ -35,6 +35,7 @@ if str(DITTO_ENGINE_DIR) not in sys.path:
     sys.path.insert(0, str(DITTO_ENGINE_DIR))
 
 from stream_pipeline_offline import StreamSDK
+from core.atomic_components.avatar_registrar import smooth_x_s_info_lst
 from core.atomic_components.motion_stitch import (
     _mix_s_d_info,
     _eye_delta,
@@ -43,6 +44,39 @@ from core.atomic_components.motion_stitch import (
     transform_keypoint,
 )
 from core.utils.get_mask import get_mask
+
+# Ditto trained 8-class emotion indices:
+# 0: Angry, 1: Disgust, 2: Fear, 3: Happy, 4: Neutral, 5: Sad, 6: Surprise, 7: Contempt
+EMOTION_PRESETS = {
+    "warm": [3, 4],
+    "happy": 3,
+    "joy": 3,
+    "child": 3,
+    "excited": [3, 6],
+    "surprise": 6,
+    "curious": 6,
+    "neutral": 4,
+    "serious": 4,
+    "technical": 4,
+    "empathetic": [4, 5],
+    "sad": 5,
+}
+
+
+def resolve_emotion_spec(emo) -> int | list[int]:
+    if emo is None:
+        return [3, 4]
+    if isinstance(emo, int) and 0 <= emo < 8:
+        return emo
+    if isinstance(emo, (list, tuple)) and len(emo) > 0 and all(isinstance(x, int) and 0 <= x < 8 for x in emo):
+        return list(emo)
+    if isinstance(emo, str):
+        key = emo.strip().lower()
+        if key in EMOTION_PRESETS:
+            return EMOTION_PRESETS[key]
+        if key.isdigit() and 0 <= int(key) < 8:
+            return int(key)
+    return [3, 4]
 
 
 def cv2_to_torch_theta(M_2x3_or_3x3: np.ndarray, src_hw: tuple[int, int], dst_hw: tuple[int, int]) -> np.ndarray:
@@ -178,6 +212,9 @@ class ReactionState:
             if self.kind in ("smile", "thumbs_up", "wave", "victory", "head_yes", "nod"):
                 self.smile_target = min(1.0, 0.75 * self.strength)
                 self.smile_until = t_now + duration
+            elif self.kind in ("thinking", "listening"):
+                self.smile_target = min(0.42, 0.35 * self.strength)
+                self.smile_until = t_now + duration
 
     def set_mirror_smile(self, level: float):
         t_now = time.perf_counter()
@@ -220,6 +257,11 @@ class ReactionState:
                         nod_yaw = math.sin(u * math.pi * 5.0) * amp * env * self.strength
                         nod_roll = math.sin(u * math.pi * 2.5) * 2.2 * env
                         nod_pitch = 1.8 * env
+                    elif self.kind in ("thinking", "listening"):
+                        # Subtle attentive head tilt while processing user speech (eliminates frozen wait feel)
+                        nod_roll = 4.2 * env * self.strength
+                        nod_pitch = -2.2 * env * self.strength
+                        nod_yaw = math.sin(u * math.pi * 1.5) * 2.6 * env * self.strength
                 else:
                     self.kind = "none"
 
@@ -245,6 +287,17 @@ class BlinkState:
             self.next_at = t_now + float(np.random.uniform(2.6, 4.4))
 
 
+REACTION_TO_GESTURE_CLIP = {
+    "wave": "wave",
+    "thumbs_up": "thumbs_up",
+    "victory": "thumbs_up",
+    "welcome": "welcome",
+    "greet": "wave",
+    "explain": "explain",
+    "one_hand": "one_hand",
+}
+
+
 class SessionState:
     """Isolated per-visitor avatar state so multiple simultaneous users never cross-talk."""
 
@@ -255,6 +308,22 @@ class SessionState:
         self.speech_queue: queue.Queue = queue.Queue()
         self.active_speech_cancel = threading.Event()
         self.speech_gen = 0
+        self.gesture_lock = threading.Lock()
+        self.pending_gesture: Optional[str] = None
+        self.active_clip: str = "explain"
+        self.speak_pool_idx: int = 0
+
+    def queue_gesture(self, kind: str):
+        mapped = REACTION_TO_GESTURE_CLIP.get(str(kind or "").strip().lower())
+        if mapped:
+            with self.gesture_lock:
+                self.pending_gesture = mapped
+
+    def pop_pending_gesture(self) -> Optional[str]:
+        with self.gesture_lock:
+            g = self.pending_gesture
+            self.pending_gesture = None
+            return g
 
 
 class SibemGazeEngine:
@@ -272,6 +341,11 @@ class SibemGazeEngine:
         self.portrait_cache: dict[str, dict] = {}
         self.width = 768
         self.height = 768
+        self.is_video = False
+        self.video_fps = 16.0
+        self.frames_gpu: list[dict] = []
+        self.gesture_clips: dict[str, list[dict]] = {}
+        self.gesture_fps: dict[str, float] = {}
         self.fps_target = float(os.environ.get("GAZE_FPS_TARGET", "24.0"))
         self.device_name = "CPU"
         self.render_stream = None
@@ -305,51 +379,63 @@ class SibemGazeEngine:
         self.smile_exp_delta = smile.reshape(1, -1)
 
         if torch.cuda.is_available():
+            torch.set_float32_matmul_precision("high")
             self.device_name = torch.cuda.get_device_name(0)
             self.render_stream = torch.cuda.Stream()
 
-        # Configure Audio2Motion for fast low-latency diffusion
-        self.sampling_steps = int(os.environ.get("DITTO_SAMPLING_STEPS", "4"))
+        # Configure Audio2Motion for crisp low-latency diffusion (6 steps balances consonant detail & speed)
+        self.sampling_steps = int(os.environ.get("DITTO_SAMPLING_STEPS", "6"))
         self.sdk.audio2motion.lmdm.setup(self.sampling_steps)
 
         mask_np = get_mask(512, 512, 0.9, 0.9)  # [512, 512, 1] float32
         self.mask_512_half = torch.from_numpy(mask_np).permute(2, 0, 1)[None].cuda().half()
 
         self._next_blink_at = time.perf_counter() + 1.8
-        self.set_portrait(str(DEFAULT_PORTRAIT), avatar_id="sibem")
+        loop_candidate = ROOT_DIR / "public" / "sibem_loop.mp4"
+        initial_source = str(loop_candidate) if loop_candidate.is_file() else str(DEFAULT_PORTRAIT)
+        self.set_portrait(initial_source, avatar_id="sibem")
+        self._load_gesture_clips()
         if self.render_stream is not None:
             torch.cuda.synchronize()
         # Warmup CUDA graphs/kernels
         self._render_one_frame(copy.deepcopy(self.x_s_info), None, gaze_to_motion_params(0.0, 0.0, 0.0, False), 0.0)
         self.ready = True
-        print(f"[gaze_worker] Ready on {self.device_name} | Portrait {self.width}x{self.height} | delta_eye={None if self.delta_eye_arr is None else len(self.delta_eye_arr)}")
+        print(
+            f"[gaze_worker] Ready on {self.device_name} | Source={Path(self.portrait_path).name} "
+            f"({self.width}x{self.height}, frames={len(self.frames_gpu)}, video={self.is_video}) "
+            f"| gestures={list(self.gesture_clips.keys())} | steps={self.sampling_steps}"
+        )
 
-    def _apply_cached_portrait(self, entry: dict):
-        self.source_info = entry["source_info"]
-        self.x_s_info = entry["x_s_info"]
-        self.x_s_kp = entry["x_s_kp"]
-        self.x_s_t = entry["x_s_t"]
-        self.f_s_t = entry["f_s_t"]
-        self.grid_c2o_half = entry["grid_c2o_half"]
-        self.mask_warped_half = entry["mask_warped_half"]
-        self.inv_mask_bg_half = entry["inv_mask_bg_half"]
-        self.width = entry["width"]
-        self.height = entry["height"]
-        self.portrait_path = entry["portrait_path"]
-        self.avatar_id = entry["avatar_id"]
+    def _register_media_to_gpu(self, media_path: str) -> tuple[dict, list[dict], int, int, bool, float]:
+        max_video_frames = int(os.environ.get("MAX_VIDEO_LOOP_FRAMES", "120"))
+        info = self.sdk.avatar_registrar(
+            media_path,
+            max_dim=768,
+            n_frames=max_video_frames,
+            crop_scale=2.3,
+            crop_vx_ratio=0,
+            crop_vy_ratio=-0.125,
+        )
+        rgb_lst = info["img_rgb_lst"]
+        is_video = (not info.get("is_image_flag", True)) and len(rgb_lst) > 1
+        if is_video and len(info["x_s_info_lst"]) > 3:
+            info["x_s_info_lst"] = smooth_x_s_info_lst(info["x_s_info_lst"], smo_k=9)
 
-    def set_portrait(self, image_path: str, avatar_id: Optional[str] = None, use_cache: bool = True):
-        cache_key = avatar_id or image_path
-        with self.motion_lock, self.render_lock:
-            if use_cache and cache_key in self.portrait_cache:
-                self._apply_cached_portrait(self.portrait_cache[cache_key])
-                return
+        video_fps = 16.0
+        if is_video:
+            cap = cv2.VideoCapture(media_path)
+            try:
+                detected_fps = cap.get(cv2.CAP_PROP_FPS)
+                if detected_fps and 6.0 <= detected_fps <= 60.0:
+                    video_fps = float(detected_fps)
+            finally:
+                cap.release()
 
-            info = self.sdk.avatar_registrar(image_path, max_dim=768, crop_scale=2.3, crop_vx_ratio=0, crop_vy_ratio=-0.125)
-            rgb = info["img_rgb_lst"][0]
-            h, w = rgb.shape[:2]
-            M = info["M_c2o_lst"][0]
-
+        h, w = rgb_lst[0].shape[:2]
+        frames_gpu: list[dict] = []
+        for idx in range(len(rgb_lst)):
+            rgb = rgb_lst[idx]
+            M = info["M_c2o_lst"][idx]
             theta = cv2_to_torch_theta(M, (512, 512), (h, w))
             theta_t = torch.from_numpy(theta)[None].cuda()
             grid = F.affine_grid(theta_t, size=(1, 3, h, w), align_corners=False)
@@ -360,19 +446,72 @@ class SibemGazeEngine:
             ).clamp_(0.0, 1.0)
             inv_mask_bg = (1.0 - mask_warped) * bg_half
 
-            x_s_info = info["x_s_info_lst"][0]
+            x_s_info = info["x_s_info_lst"][idx]
             x_s_kp = transform_keypoint(x_s_info)
+            frames_gpu.append(
+                {
+                    "x_s_info": x_s_info,
+                    "x_s_kp": x_s_kp,
+                    "x_s_t": torch.from_numpy(x_s_kp).cuda().half(),
+                    "f_s_t": torch.from_numpy(info["f_s_lst"][idx]).cuda().half(),
+                    "grid_c2o_half": grid.half(),
+                    "mask_warped_half": mask_warped,
+                    "inv_mask_bg_half": inv_mask_bg,
+                }
+            )
+        return info, frames_gpu, w, h, is_video, video_fps
+
+    def _load_gesture_clips(self):
+        if self.is_video and self.frames_gpu:
+            self.gesture_clips["explain"] = self.frames_gpu
+            self.gesture_fps["explain"] = self.video_fps
+        gestures_dir = ROOT_DIR / "public" / "gestures"
+        if not gestures_dir.is_dir():
+            return
+        for mp4 in sorted(gestures_dir.glob("*.mp4")):
+            clip_name = mp4.stem.lower()
+            try:
+                _, frames_gpu, w, h, is_vid, fps = self._register_media_to_gpu(str(mp4))
+                if is_vid and len(frames_gpu) > 1:
+                    self.gesture_clips[clip_name] = frames_gpu
+                    self.gesture_fps[clip_name] = fps
+                    print(f"[gaze_worker] Loaded gesture clip '{clip_name}': {len(frames_gpu)} frames ({w}x{h} @ {fps:.1f}fps)")
+            except Exception as exc:
+                print(f"[gaze_worker] Skipped gesture clip '{mp4.name}': {exc}")
+
+    def _apply_cached_portrait(self, entry: dict):
+        self.source_info = entry["source_info"]
+        self.frames_gpu = entry["frames_gpu"]
+        first = self.frames_gpu[0]
+        self.x_s_info = first["x_s_info"]
+        self.x_s_kp = first["x_s_kp"]
+        self.x_s_t = first["x_s_t"]
+        self.f_s_t = first["f_s_t"]
+        self.grid_c2o_half = first["grid_c2o_half"]
+        self.mask_warped_half = first["mask_warped_half"]
+        self.inv_mask_bg_half = first["inv_mask_bg_half"]
+        self.width = entry["width"]
+        self.height = entry["height"]
+        self.is_video = entry["is_video"]
+        self.video_fps = entry["video_fps"]
+        self.portrait_path = entry["portrait_path"]
+        self.avatar_id = entry["avatar_id"]
+
+    def set_portrait(self, image_path: str, avatar_id: Optional[str] = None, use_cache: bool = True):
+        cache_key = avatar_id or image_path
+        with self.motion_lock, self.render_lock:
+            if use_cache and cache_key in self.portrait_cache:
+                self._apply_cached_portrait(self.portrait_cache[cache_key])
+                return
+
+            info, frames_gpu, w, h, is_video, video_fps = self._register_media_to_gpu(image_path)
             entry = {
                 "source_info": info,
-                "x_s_info": x_s_info,
-                "x_s_kp": x_s_kp,
-                "x_s_t": torch.from_numpy(x_s_kp).cuda().half(),
-                "f_s_t": torch.from_numpy(info["f_s_lst"][0]).cuda().half(),
-                "grid_c2o_half": grid.half(),
-                "mask_warped_half": mask_warped,
-                "inv_mask_bg_half": inv_mask_bg,
+                "frames_gpu": frames_gpu,
                 "width": w,
                 "height": h,
+                "is_video": is_video,
+                "video_fps": video_fps,
                 "portrait_path": image_path,
                 "avatar_id": cache_key,
             }
@@ -380,63 +519,104 @@ class SibemGazeEngine:
                 self.portrait_cache[cache_key] = entry
             self._apply_cached_portrait(entry)
 
-    def prepare_speech(self, audio_bytes: bytes, speech_id: Optional[str] = None) -> dict:
+    def prepare_speech(
+        self,
+        audio_bytes: bytes,
+        speech_id: Optional[str] = None,
+        emo=None,
+        cancel_event: Optional[threading.Event] = None,
+    ) -> dict:
         wav = decode_audio_bytes_to_16k_f32(audio_bytes)
         n_samples = len(wav)
         n_frames_audio = max(1, int(round(n_samples / 640.0)))
         aud_feat = self.sdk.wav2feat.wav2feat(wav, sr=16000)
+        if len(aud_feat) == 0:
+            aud_feat = np.zeros((1, self.sdk.wav2feat.feat_dim), dtype=np.float32)
 
-        with self.motion_lock:
-            self.sdk.condition_handler.setup(self.source_info, emo=4, eye_f0_mode=False)
-            self.sdk.audio2motion.setup(
-                self.x_s_info,
-                overlap_v2=10,
-                fix_kp_cond=1,
-                fix_kp_cond_dim=(0, 202),
-                sampling_timesteps=self.sampling_steps,
-                online_mode=False,
-                v_min_max_for_clip=self.dk.get("v_min_max_for_clip"),
-                smo_k_d=3,
-            )
+        emo_val = resolve_emotion_spec(emo)
 
-            seq_frames = self.sdk.audio2motion.seq_frames  # 80
-            valid_clip_len = self.sdk.audio2motion.valid_clip_len  # 70
-
-            res_kp_seq = None
-            res_start = 0
-            local_idx = 0
-            out_info_list = []
-
-            if len(aud_feat) == 0:
-                aud_feat = np.zeros((1, self.sdk.wav2feat.feat_dim), dtype=np.float32)
-
-            while local_idx < len(aud_feat):
-                chunk = aud_feat[local_idx : local_idx + seq_frames]
-                real_len = valid_clip_len
-                if len(chunk) < seq_frames:
-                    real_len = len(chunk)
-                    pad = np.repeat(chunk[-1:], seq_frames - len(chunk), axis=0)
+        def _run_first_clip():
+            with self.motion_lock:
+                self.sdk.condition_handler.setup(self.source_info, emo=emo_val, eye_f0_mode=False)
+                self.sdk.audio2motion.setup(
+                    self.x_s_info,
+                    overlap_v2=10,
+                    fix_kp_cond=1,
+                    fix_kp_cond_dim=(0, 202),
+                    sampling_timesteps=self.sampling_steps,
+                    online_mode=False,
+                    v_min_max_for_clip=self.dk.get("v_min_max_for_clip"),
+                    smo_k_d=3,
+                )
+                seq_f = self.sdk.audio2motion.seq_frames  # 80
+                valid_len = self.sdk.audio2motion.valid_clip_len  # 70
+                chunk = aud_feat[0:seq_f]
+                real_len = min(valid_len, len(chunk))
+                if len(chunk) < seq_f:
+                    pad = np.repeat(chunk[-1:], seq_f - len(chunk), axis=0)
                     chunk = np.concatenate([chunk, pad], axis=0)
+                aud_cond = self.sdk.condition_handler(chunk, 0)
+                res_kp_seq = self.sdk.audio2motion(aud_cond, None)
+                valid_seq = res_kp_seq[:, 0:real_len]
+                first_frames = self.sdk.audio2motion.cvt_fmt(valid_seq)
+                if len(first_frames) > n_frames_audio:
+                    first_frames = first_frames[:n_frames_audio]
+                d0 = copy.deepcopy(first_frames[0]) if first_frames else copy.deepcopy(self.x_s_info)
+                return first_frames, d0, res_kp_seq, real_len, seq_f, valid_len
 
-                aud_cond = self.sdk.condition_handler(chunk, local_idx)
-                res_kp_seq = self.sdk.audio2motion(aud_cond, res_kp_seq)
-                valid_seq = res_kp_seq[:, res_start : res_start + real_len]
-                out_info_list.extend(self.sdk.audio2motion.cvt_fmt(valid_seq))
-                res_start += real_len
-                local_idx += real_len
+        first_frames, d0, res_kp_seq, first_len, seq_frames, valid_clip_len = _run_first_clip()
+        needs_more = first_len < len(aud_feat) and len(first_frames) < n_frames_audio
 
-            if len(out_info_list) > n_frames_audio:
-                out_info_list = out_info_list[:n_frames_audio]
-
-            d0 = copy.deepcopy(out_info_list[0]) if out_info_list else copy.deepcopy(self.x_s_info)
-
-        return {
+        job = {
             "speechId": speech_id or str(uuid.uuid4())[:8],
-            "x_d_info_list": out_info_list,
+            "x_d_info_list": first_frames,
             "d0": d0,
             "durationSec": n_samples / 16000.0,
             "audioBase64": base64.b64encode(audio_bytes).decode("ascii"),
+            "emo": emo or "warm",
+            "done": not needs_more,
+            "lock": threading.Lock(),
         }
+
+        if needs_more:
+            def _finish_remaining_clips(init_res_kp_seq, start_idx):
+                cur_res = init_res_kp_seq
+                local_idx = start_idx
+                res_start = start_idx
+                try:
+                    while local_idx < len(aud_feat):
+                        if cancel_event is not None and cancel_event.is_set():
+                            break
+                        with self.motion_lock:
+                            chunk = aud_feat[local_idx : local_idx + seq_frames]
+                            real_len = min(valid_clip_len, len(chunk))
+                            if len(chunk) < seq_frames:
+                                pad = np.repeat(chunk[-1:], seq_frames - len(chunk), axis=0)
+                                chunk = np.concatenate([chunk, pad], axis=0)
+                            aud_cond = self.sdk.condition_handler(chunk, local_idx)
+                            cur_res = self.sdk.audio2motion(aud_cond, cur_res)
+                            valid_seq = cur_res[:, res_start : res_start + real_len]
+                            more_frames = self.sdk.audio2motion.cvt_fmt(valid_seq)
+                        with job["lock"]:
+                            remaining = n_frames_audio - len(job["x_d_info_list"])
+                            if remaining > 0:
+                                job["x_d_info_list"].extend(more_frames[:remaining])
+                            if len(job["x_d_info_list"]) >= n_frames_audio:
+                                break
+                        res_start += real_len
+                        local_idx += real_len
+                except Exception as exc:
+                    print(f"[prepare_speech bg clip error] {exc}")
+                finally:
+                    job["done"] = True
+
+            threading.Thread(
+                target=_finish_remaining_clips,
+                args=(res_kp_seq, first_len),
+                daemon=True,
+            ).start()
+
+        return job
 
     def trigger_blink(self, blink_state: Optional[BlinkState] = None):
         if blink_state is not None:
@@ -484,28 +664,50 @@ class SibemGazeEngine:
 
     def _render_one_frame(
         self,
-        x_d_base: dict,
+        x_d_base: Optional[dict],
         d0: Optional[dict],
         gaze_params: dict,
         t_sec: float,
         fade_alpha: float = 1.0,
         react: Optional[dict] = None,
         blink_state: Optional[BlinkState] = None,
+        source_frame_idx: int = 0,
+        clip_name: Optional[str] = None,
     ) -> bytes:
         with self.render_lock:
-            if d0 is not None:
-                use_keys = self.dk.get("use_d_keys") or {"exp": 1.0, "pitch": 0.4, "yaw": 0.2, "roll": 0.4, "t": 0.3}
+            clip_frames = (
+                self.gesture_clips.get(clip_name)
+                if (clip_name and clip_name in self.gesture_clips)
+                else self.frames_gpu
+            )
+            n_src = len(clip_frames)
+            src = clip_frames[source_frame_idx % n_src] if n_src > 0 else None
+            cur_x_s_info = src["x_s_info"] if src is not None else self.x_s_info
+            cur_x_s_kp = src["x_s_kp"] if src is not None else self.x_s_kp
+            cur_x_s_t = src["x_s_t"] if src is not None else self.x_s_t
+            cur_f_s_t = src["f_s_t"] if src is not None else self.f_s_t
+            cur_grid = src["grid_c2o_half"] if src is not None else self.grid_c2o_half
+            cur_mask = src["mask_warped_half"] if src is not None else self.mask_warped_half
+            cur_inv_bg = src["inv_mask_bg_half"] if src is not None else self.inv_mask_bg_half
+
+            if d0 is not None and x_d_base is not None:
+                if self.is_video:
+                    # Preserve organic body/neck motion from the looping video while driving crisp facial speech
+                    use_keys = {"exp": 1.08, "pitch": 0.25, "yaw": 0.16, "roll": 0.22, "t": 0.10}
+                else:
+                    # Expressive talking-head dynamics for static portrait mode
+                    use_keys = {"exp": 1.06, "pitch": 0.65, "yaw": 0.38, "roll": 0.55, "t": 0.45}
                 x_d = _mix_s_d_info(
-                    self.x_s_info,
+                    cur_x_s_info,
                     x_d_base,
                     use_keys,
                     d0,
                 )
             else:
-                x_d = copy.deepcopy(x_d_base)
+                x_d = copy.deepcopy(cur_x_s_info if x_d_base is None else x_d_base)
 
             if fade_alpha < 1.0:
-                x_d = fade(x_d, self.x_s_info, fade_alpha, keys=("exp", "pitch", "yaw", "roll", "t"))
+                x_d = fade(x_d, cur_x_s_info, fade_alpha, keys=("exp", "pitch", "yaw", "roll", "t"))
 
             # Natural blinking on eye keypoints [11, 13, 15, 16, 18]
             delta_eye = self._blink_delta_exp(t_sec, blink_state=blink_state)
@@ -521,11 +723,12 @@ class SibemGazeEngine:
             nod_y = react["nod_yaw"] if react else 0.0
             nod_r = react["nod_roll"] if react else 0.0
 
+            pose_scale = 0.65 if self.is_video else 1.0
             x_d = ctrl_motion(
                 x_d,
-                delta_yaw=float(np.clip(gaze_params["delta_yaw"] + nod_y, -13.0, 14.0)),
-                delta_pitch=float(np.clip(gaze_params["delta_pitch"] + nod_p, -11.0, 10.5)),
-                delta_roll=float(np.clip(gaze_params["delta_roll"] + nod_r, -7.5, 7.5)),
+                delta_yaw=float(np.clip(gaze_params["delta_yaw"] * pose_scale + nod_y, -15.0, 16.0)),
+                delta_pitch=float(np.clip(gaze_params["delta_pitch"] * pose_scale + nod_p, -13.0, 12.0)),
+                delta_roll=float(np.clip(gaze_params["delta_roll"] * pose_scale + nod_r, -9.0, 9.0)),
             )
             x_d["exp"] = _eye_delta(
                 x_d["exp"].copy(),
@@ -534,7 +737,7 @@ class SibemGazeEngine:
             )
 
             x_d_kp = transform_keypoint(x_d)
-            x_d_kp = self.stitch_net(self.x_s_kp, x_d_kp)
+            x_d_kp = self.stitch_net(cur_x_s_kp, x_d_kp)
 
             stream_ctx = (
                 torch.cuda.stream(self.render_stream)
@@ -543,15 +746,19 @@ class SibemGazeEngine:
             )
             with torch.inference_mode(), stream_ctx:
                 x_d_t = torch.from_numpy(x_d_kp).cuda().half()
-                f3d = self.warp_mod(self.f_s_t, self.x_s_t, x_d_t)
+                f3d = self.warp_mod(cur_f_s_t, cur_x_s_t, x_d_t)
                 pred = self.decode_mod(f3d).clamp_(0.0, 1.0)
                 warped = F.grid_sample(
-                    pred, self.grid_c2o_half, mode="bilinear", padding_mode="zeros", align_corners=False
+                    pred, cur_grid, mode="bilinear", padding_mode="zeros", align_corners=False
                 )
-                out_t = (warped * self.mask_warped_half + self.inv_mask_bg_half).clamp_(0.0, 1.0)
-                max_dim = int(os.environ.get("STREAM_MAX_DIM", "540"))
-                if max_dim > 0 and max(out_t.shape[2], out_t.shape[3]) > max_dim:
-                    out_t = F.interpolate(out_t, size=(max_dim, max_dim), mode="bilinear", align_corners=False)
+                out_t = (warped * cur_mask + cur_inv_bg).clamp_(0.0, 1.0)
+                max_dim = int(os.environ.get("STREAM_MAX_DIM", "768"))
+                cur_h, cur_w = out_t.shape[2], out_t.shape[3]
+                if max_dim > 0 and max(cur_h, cur_w) > max_dim:
+                    scale = max_dim / float(max(cur_h, cur_w))
+                    new_h = max(2, int(round(cur_h * scale)) & ~1)
+                    new_w = max(2, int(round(cur_w * scale)) & ~1)
+                    out_t = F.interpolate(out_t, size=(new_h, new_w), mode="bilinear", align_corners=False)
                 out_u8 = (out_t[0].permute(1, 2, 0) * 255.0).byte().cpu().numpy()
 
         bgr = cv2.cvtColor(out_u8, cv2.COLOR_RGB2BGR)
@@ -591,6 +798,7 @@ class SpeakPayload(BaseModel):
     audioBase64: str
     speechId: Optional[str] = None
     sessionId: Optional[str] = None
+    emo: Optional[str] = None
 
 
 class ReactionPayload(BaseModel):
@@ -619,6 +827,11 @@ def health():
         "fpsTarget": engine.fps_target,
         "portrait": Path(engine.portrait_path).name,
         "avatarId": engine.avatar_id,
+        "isVideo": engine.is_video,
+        "sourceFrames": len(engine.frames_gpu),
+        "videoFps": engine.video_fps,
+        "gestures": list(engine.gesture_clips.keys()),
+        "samplingSteps": getattr(engine, "sampling_steps", 6),
     }
 
 
@@ -641,6 +854,7 @@ def post_reaction(payload: ReactionPayload):
             engine.trigger_blink(target_sess.blink)
         else:
             target_sess.reaction.trigger(payload.kind, payload.strength, payload.duration)
+            target_sess.queue_gesture(payload.kind)
             if payload.kind in ("thumbs_up", "wave", "victory", "head_yes", "nod"):
                 engine.trigger_blink(target_sess.blink)
         return {"ok": True, "routed": True, "kind": payload.kind, "sessionId": payload.sessionId}
@@ -658,13 +872,26 @@ def post_avatar(avatar_id: str):
     if not engine.ready:
         raise HTTPException(status_code=503, detail="Worker warming up")
     safe_id = "".join(ch for ch in avatar_id.lower() if ch.isalnum() or ch in ("-", "_"))
-    candidate = ROOT_DIR / "public" / "avatars" / f"{safe_id}.jpg"
-    if not candidate.is_file() and safe_id == "sibem":
-        candidate = DEFAULT_PORTRAIT
-    if not candidate.is_file():
+    candidate_mp4 = ROOT_DIR / "public" / "avatars" / f"{safe_id}.mp4"
+    candidate_jpg = ROOT_DIR / "public" / "avatars" / f"{safe_id}.jpg"
+    if candidate_mp4.is_file():
+        candidate = candidate_mp4
+    elif candidate_jpg.is_file():
+        candidate = candidate_jpg
+    elif safe_id == "sibem":
+        loop_candidate = ROOT_DIR / "public" / "sibem_loop.mp4"
+        candidate = loop_candidate if loop_candidate.is_file() else DEFAULT_PORTRAIT
+    else:
         raise HTTPException(status_code=404, detail=f"Avatar '{safe_id}' not found")
     engine.set_portrait(str(candidate), avatar_id=safe_id, use_cache=True)
-    return {"ok": True, "avatarId": engine.avatar_id, "width": engine.width, "height": engine.height}
+    return {
+        "ok": True,
+        "avatarId": engine.avatar_id,
+        "width": engine.width,
+        "height": engine.height,
+        "isVideo": engine.is_video,
+        "sourceFrames": len(engine.frames_gpu),
+    }
 
 
 def _clear_session_speech(entry: dict):
@@ -698,13 +925,13 @@ def post_speak(payload: SpeakPayload):
         gen = target_sess.speech_gen
         entry["loop"].call_soon_threadsafe(
             entry["raw_speak_queue"].put_nowait,
-            (payload.audioBase64, payload.speechId, gen),
+            (payload.audioBase64, payload.speechId, gen, payload.emo),
         )
         return {"ok": True, "routed": True, "sessionId": payload.sessionId}
     audio_bytes = base64.b64decode(payload.audioBase64)
-    job = engine.prepare_speech(audio_bytes, payload.speechId)
+    job = engine.prepare_speech(audio_bytes, payload.speechId, emo=payload.emo)
     engine.speech_queue.put(job)
-    return {"ok": True, "routed": True, "speechId": job["speechId"], "durationSec": job["durationSec"]}
+    return {"ok": True, "routed": True, "speechId": job["speechId"], "durationSec": job["durationSec"], "emo": job["emo"]}
 
 
 @app.post("/interrupt")
@@ -743,7 +970,7 @@ async def ws_stream(websocket: WebSocket):
     session_id = websocket.query_params.get("sessionId") or ""
     sess = SessionState()
     stop_flag = asyncio.Event()
-    raw_speak_queue: asyncio.Queue[tuple[str, Optional[str], int]] = asyncio.Queue()
+    raw_speak_queue: asyncio.Queue[tuple[str, Optional[str], int, Optional[str]]] = asyncio.Queue()
     session_entry = {"sess": sess, "loop": asyncio.get_running_loop(), "raw_speak_queue": raw_speak_queue}
     if session_id:
         ACTIVE_SESSIONS[session_id] = session_entry
@@ -755,18 +982,26 @@ async def ws_stream(websocket: WebSocket):
             "fps": engine.fps_target,
             "device": engine.device_name,
             "avatarId": engine.avatar_id,
+            "isVideo": engine.is_video,
+            "sourceFrames": len(engine.frames_gpu),
         }
     )
 
     async def speak_worker_loop():
         while not stop_flag.is_set():
             try:
-                audio_b64, speech_id, gen = await raw_speak_queue.get()
+                audio_b64, speech_id, gen, emo = await raw_speak_queue.get()
                 try:
                     if stop_flag.is_set() or gen != sess.speech_gen or sess.active_speech_cancel.is_set():
                         continue
                     audio_bytes = base64.b64decode(audio_b64)
-                    job = await asyncio.to_thread(engine.prepare_speech, audio_bytes, speech_id)
+                    job = await asyncio.to_thread(
+                        engine.prepare_speech,
+                        audio_bytes,
+                        speech_id,
+                        emo,
+                        sess.active_speech_cancel,
+                    )
                     if not stop_flag.is_set() and gen == sess.speech_gen and not sess.active_speech_cancel.is_set():
                         sess.speech_queue.put(job)
                 except Exception as exc:
@@ -796,6 +1031,7 @@ async def ws_stream(websocket: WebSocket):
                         engine.trigger_blink(sess.blink)
                     else:
                         sess.reaction.trigger(kind, float(msg.get("strength", 1.0)), float(msg.get("duration", 2.0)))
+                        sess.queue_gesture(kind)
                         if kind in ("thumbs_up", "wave", "victory", "head_yes", "nod"):
                             engine.trigger_blink(sess.blink)
                 elif mtype == "reset_gaze":
@@ -818,36 +1054,124 @@ async def ws_stream(websocket: WebSocket):
                     audio_b64 = msg.get("audioBase64") or ""
                     if audio_b64:
                         sess.active_speech_cancel.clear()
-                        await raw_speak_queue.put((audio_b64, msg.get("speechId"), sess.speech_gen))
+                        await raw_speak_queue.put((audio_b64, msg.get("speechId"), sess.speech_gen, msg.get("emo")))
         except (WebSocketDisconnect, Exception):
             stop_flag.set()
 
     async def tx_loop():
         active_job = None
         speech_t0 = 0.0
+        lipsync_lead_sec = float(os.environ.get("LIPSYNC_LEAD_SEC", "0.10"))
         last_gaze_ack = 0.0
+        last_loop_t = time.perf_counter()
+        # Seamless anchor-frame multi-gesture state machine:
+        # Every clip starts & ends at frame 0 (hands clasped cleanly on the desk).
+        # Mode: "rest" (gentle breathing on explain rest window) | "playing_clip" (one full gesture 0 -> N-1)
+        gesture_mode = "rest"
+        active_clip = "explain"
+        loop_pos = 0.0
+        idle_dir = 1.0
+        rest_hold_until = 0.0
 
         while not stop_flag.is_set():
             try:
                 frame_t0 = time.perf_counter()
+                dt_loop = max(0.0, min(0.15, frame_t0 - last_loop_t))
+                last_loop_t = frame_t0
+                pending_speech_start = None
 
-                # Check if a new speech job arrived when idle
+                # Check if a new speech job arrived when idle (pull before gesture decision so speaking starts gesturing immediately)
                 if active_job is None and not sess.speech_queue.empty():
                     try:
                         active_job = sess.speech_queue.get_nowait()
                         sess.active_speech_cancel.clear()
                         speech_t0 = frame_t0
-                        await websocket.send_json(
-                            {
-                                "type": "speech_start",
-                                "speechId": active_job["speechId"],
-                                "durationSec": active_job["durationSec"],
-                                "audioBase64": active_job["audioBase64"],
-                                "mime": "audio/mpeg",
-                            }
-                        )
+                        pending_speech_start = {
+                            "type": "speech_start",
+                            "speechId": active_job["speechId"],
+                            "durationSec": active_job["durationSec"],
+                            "audioBase64": active_job["audioBase64"],
+                            "emo": active_job.get("emo", "warm"),
+                            "mime": "audio/mpeg",
+                        }
                     except queue.Empty:
                         active_job = None
+
+                if engine.is_video and engine.gesture_clips:
+                    clip_frames = engine.gesture_clips.get(active_clip) or engine.frames_gpu
+                    clip_fps = engine.gesture_fps.get(active_clip, engine.video_fps)
+                    cycle_len = max(1, len(clip_frames) - 1)
+                    step = dt_loop * clip_fps
+
+                    if gesture_mode == "playing_clip":
+                        loop_pos += step
+                        if loop_pos >= cycle_len:
+                            # Returned cleanly to anchor frame 0 (hands clasped on desk)
+                            loop_pos = 0.0
+                            gesture_mode = "rest"
+                            active_clip = "explain"
+                            idle_dir = 1.0
+                            # Brief calm rest pause between consecutive speaking gestures so motion feels natural
+                            rest_hold_until = frame_t0 + (0.75 if active_job is not None else 1.4)
+                    else:
+                        # Currently in calm resting window around anchor frame 0 on 'explain'
+                        active_clip = "explain"
+                        clip_frames = engine.gesture_clips.get("explain") or engine.frames_gpu
+                        cycle_len = max(1, len(clip_frames) - 1)
+                        step = dt_loop * engine.gesture_fps.get("explain", engine.video_fps)
+
+                        pending = sess.pop_pending_gesture()
+                        if pending and pending not in engine.gesture_clips:
+                            # Graceful fallback if clip not present
+                            if pending == "wave" and "welcome" in engine.gesture_clips:
+                                pending = "welcome"
+                            else:
+                                pending = "explain" if "explain" in engine.gesture_clips else None
+
+                        wants_speak_gesture = (
+                            active_job is not None and frame_t0 >= rest_hold_until and pending is None
+                        )
+                        rel = loop_pos - cycle_len if loop_pos > cycle_len * 0.5 else loop_pos
+
+                        if pending or wants_speak_gesture:
+                            # Walk smoothly to exact anchor frame 0 before switching clips (takes <= 0.4s max)
+                            if abs(rel) <= max(1.8, step * 1.6):
+                                if pending:
+                                    chosen = pending
+                                else:
+                                    speak_pool = [
+                                        c for c in ("explain", "one_hand", "welcome") if c in engine.gesture_clips
+                                    ] or ["explain"]
+                                    chosen = speak_pool[sess.speak_pool_idx % len(speak_pool)]
+                                    sess.speak_pool_idx += 1
+                                active_clip = chosen
+                                sess.active_clip = chosen
+                                loop_pos = 0.0
+                                gesture_mode = "playing_clip"
+                            else:
+                                # Re-queue pending while finishing the tiny walk back to frame 0
+                                if pending:
+                                    sess.queue_gesture(pending)
+                                rel += (-1.0 if rel > 0 else 1.0) * min(abs(rel), step * 1.4)
+                                loop_pos = rel % cycle_len
+                        else:
+                            # Gentle calm breathing ping-pong on resting window [-12..+10] around anchor 0
+                            sess.active_clip = "rest"
+                            rel += idle_dir * step * 0.6
+                            if rel >= 10.0:
+                                rel = 10.0
+                                idle_dir = -1.0
+                            elif rel <= -12.0:
+                                rel = -12.0
+                                idle_dir = 1.0
+                            loop_pos = rel % cycle_len
+
+                    cur_frames = engine.gesture_clips.get(active_clip) or engine.frames_gpu
+                    src_fidx = int(round(loop_pos)) % max(1, len(cur_frames))
+                    render_clip = active_clip
+                else:
+                    src_fidx = 0
+                    render_clip = None
 
                 nx, ny, tracked = sess.gaze.step(frame_t0)
                 gp = gaze_to_motion_params(nx, ny, frame_t0, tracked)
@@ -858,12 +1182,25 @@ async def ws_stream(websocket: WebSocket):
                         sid = active_job["speechId"]
                         active_job = None
                         await websocket.send_json({"type": "speech_end", "speechId": sid, "interrupted": True})
-                        jpg = await asyncio.to_thread(engine._render_one_frame, engine.x_s_info, None, gp, frame_t0, 1.0, react, sess.blink)
+                        jpg = await asyncio.to_thread(
+                            engine._render_one_frame, None, None, gp, frame_t0, 1.0, react, sess.blink, src_fidx, render_clip
+                        )
                     else:
                         elapsed = time.perf_counter() - speech_t0
-                        frames_list = active_job["x_d_info_list"]
-                        fidx = int(elapsed * 25.0)
-                        if fidx >= len(frames_list) or elapsed >= active_job["durationSec"]:
+                        fidx = int((elapsed + lipsync_lead_sec) * 25.0)
+                        with active_job["lock"]:
+                            cur_len = len(active_job["x_d_info_list"])
+                            job_done = active_job["done"]
+                            x_d_frame = (
+                                active_job["x_d_info_list"][fidx]
+                                if fidx < cur_len
+                                else (active_job["x_d_info_list"][-1] if cur_len > 0 else None)
+                            )
+
+                        finished = elapsed >= active_job["durationSec"] or (
+                            job_done and int(elapsed * 25.0) >= cur_len
+                        )
+                        if finished:
                             sid = active_job["speechId"]
                             has_next = not sess.speech_queue.empty()
                             active_job = None
@@ -873,47 +1210,73 @@ async def ws_stream(websocket: WebSocket):
                                     active_job = sess.speech_queue.get_nowait()
                                     sess.active_speech_cancel.clear()
                                     speech_t0 = time.perf_counter()
-                                    await websocket.send_json(
-                                        {
-                                            "type": "speech_start",
-                                            "speechId": active_job["speechId"],
-                                            "durationSec": active_job["durationSec"],
-                                            "audioBase64": active_job["audioBase64"],
-                                            "mime": "audio/mpeg",
-                                        }
-                                    )
+                                    pending_speech_start = {
+                                        "type": "speech_start",
+                                        "speechId": active_job["speechId"],
+                                        "durationSec": active_job["durationSec"],
+                                        "audioBase64": active_job["audioBase64"],
+                                        "emo": active_job.get("emo", "warm"),
+                                        "mime": "audio/mpeg",
+                                    }
+                                    lead_idx = int(lipsync_lead_sec * 25.0)
+                                    with active_job["lock"]:
+                                        n_list = len(active_job["x_d_info_list"])
+                                        first_frame = (
+                                            active_job["x_d_info_list"][min(lead_idx, n_list - 1)]
+                                            if n_list > 0
+                                            else None
+                                        )
                                     jpg = await asyncio.to_thread(
                                         engine._render_one_frame,
-                                        active_job["x_d_info_list"][0],
+                                        first_frame,
                                         active_job["d0"],
                                         gp,
                                         frame_t0,
-                                        0.75,
+                                        0.92,
                                         react,
                                         sess.blink,
+                                        src_fidx,
+                                        render_clip,
                                     )
                                 except queue.Empty:
-                                    jpg = await asyncio.to_thread(engine._render_one_frame, engine.x_s_info, None, gp, frame_t0, 1.0, react, sess.blink)
+                                    jpg = await asyncio.to_thread(
+                                        engine._render_one_frame, None, None, gp, frame_t0, 1.0, react, sess.blink, src_fidx, render_clip
+                                    )
                             else:
-                                jpg = await asyncio.to_thread(engine._render_one_frame, engine.x_s_info, None, gp, frame_t0, 1.0, react, sess.blink)
+                                jpg = await asyncio.to_thread(
+                                    engine._render_one_frame, None, None, gp, frame_t0, 1.0, react, sess.blink, src_fidx, render_clip
+                                )
                         else:
-                            fade_in = min(1.0, (fidx + 1) / 3.0)
-                            fade_out = 1.0 if not sess.speech_queue.empty() else min(1.0, max(0.0, (len(frames_list) - fidx) / 4.0))
+                            fade_in = min(1.0, (elapsed * 25.0 + 1.5) / 2.0)
+                            fade_out = (
+                                1.0
+                                if (not job_done or not sess.speech_queue.empty())
+                                else min(1.0, max(0.0, (cur_len - int(elapsed * 25.0)) / 4.0))
+                            )
                             f_alpha = min(fade_in, fade_out)
                             jpg = await asyncio.to_thread(
                                 engine._render_one_frame,
-                                frames_list[fidx],
+                                x_d_frame,
                                 active_job["d0"],
                                 gp,
                                 frame_t0,
                                 f_alpha,
                                 react,
                                 sess.blink,
+                                src_fidx,
+                                render_clip,
                             )
                 else:
-                    jpg = await asyncio.to_thread(engine._render_one_frame, engine.x_s_info, None, gp, frame_t0, 1.0, react, sess.blink)
+                    jpg = await asyncio.to_thread(
+                        engine._render_one_frame, None, None, gp, frame_t0, 1.0, react, sess.blink, src_fidx, render_clip
+                    )
 
                 await websocket.send_bytes(jpg)
+                if pending_speech_start is not None:
+                    # Send speech_start right after the first mouth-open frame is already on the wire
+                    # so lips and voice start tightly synchronized with zero lip lag.
+                    speech_t0 = time.perf_counter()
+                    await websocket.send_json(pending_speech_start)
                 if frame_t0 - last_gaze_ack > 1.0:
                     last_gaze_ack = frame_t0
                     await websocket.send_json(
@@ -925,6 +1288,7 @@ async def ws_stream(websocket: WebSocket):
                             "speaking": active_job is not None,
                             "blinking": (0.06 <= (frame_t0 - sess.blink.started_at) <= 0.24),
                             "reaction": react["kind"],
+                            "clip": sess.active_clip,
                             "avatarId": engine.avatar_id,
                             "renderMs": round((time.perf_counter() - frame_t0) * 1000.0, 1),
                         }

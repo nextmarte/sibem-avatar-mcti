@@ -3,11 +3,13 @@ import express from 'express';
 import http from 'node:http';
 import fs from 'node:fs/promises';
 import fsSync from 'node:fs';
+import crypto from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import OpenAI from 'openai';
 import { MsEdgeTTS, OUTPUT_FORMAT } from 'msedge-tts';
 import { WebSocketServer, WebSocket } from 'ws';
+import { normalizePortugueseForTts, filterPhantomSttTranscript } from './lib/ptTtsNormalizer.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 3005);
@@ -17,15 +19,28 @@ const WORKER_WS = WORKER_HTTP.replace(/^http/, 'ws') + '/ws/stream';
 const PORTRAIT_PATH = path.join(__dirname, 'public', 'sibem.jpg');
 const AVATARS_DIR = path.join(__dirname, 'public', 'avatars');
 const GUIA_KNOWLEDGE_PATH = path.join(__dirname, 'knowledge', 'guia_lei_do_bem_mcti_uff_2026.json');
+const QUIZ_BANK_PATH = path.join(__dirname, 'knowledge', 'quiz_ciencia_lei_do_bem.json');
+const SNCT_SCHEDULE_PATH = path.join(__dirname, 'knowledge', 'programacao_23_snct_2026.json');
+const LOG_DIR = String(process.env.SIBEM_LOG_DIR || path.join(__dirname, 'logs')).trim();
+const LOGS_ADMIN_TOKEN = String(process.env.SIBEM_LOGS_TOKEN || '').trim();
 
+const ANTHROPIC_API_KEY = String(process.env.ANTHROPIC_API_KEY || '').trim();
+const ANTHROPIC_MODEL = String(process.env.ANTHROPIC_MODEL || 'claude-sonnet-5-5').trim();
+const ANTHROPIC_FALLBACK_MODEL = String(process.env.ANTHROPIC_FALLBACK_MODEL || 'claude-sonnet-4-6').trim();
 const FAST_LLM_MODEL = 'Qwen/Qwen3.8-27B';
+const FALLBACK_LLM_MODEL = 'deepseek-ai/DeepSeek-V4.1-Flash-1017';
+const LLM_TTFT_FALLBACK_MS = 3800;
 const VISION_LLM_MODEL = 'google/gemma-3-27b-it';
+
+function hasAnthropicConfigured() {
+  return Boolean(ANTHROPIC_API_KEY);
+}
 
 const AVATAR_PRESETS = [
   {
     id: 'sibem',
     name: 'Sibem',
-    role: 'Assistente Virtual MCTI • Lei do Bem',
+    role: 'Assistente Virtual UFF • MCTI • Lei do Bem',
     voice: 'pt-BR-FranciscaNeural',
     rate: '+12%',
     image: '/avatars/sibem.jpg',
@@ -43,31 +58,40 @@ const openai = new OpenAI({
   baseURL: 'https://api.studio.nebius.ai/v1/',
 });
 
-const VOICE_SYSTEM_PROMPT = `Você é Sibem, uma assistente virtual informativa do estande do MCTI (Ministério da Ciência, Tecnologia e Inovação) nesta feira de tecnologia e inovação, criada para conversar e tirar dúvidas sobre a Lei do Bem (Lei nº 11.196/2005), o Guia da Lei do Bem (MCTI/UFF, edição 2026, 94 páginas) e o FORMP&D.
+const VOICE_SYSTEM_PROMPT = `Você é Sibem, assistente virtual criada pela UFF (Universidade Federal Fluminense) em parceria com o MCTI (Ministério da Ciência, Tecnologia e Inovação).
 
-PAPEL E LIMITES IMPORTANTES:
-- Você é APENAS uma assistente virtual de atendimento e tira-dúvidas: você NÃO gerencia projetos, NÃO administra processos, NÃO recebe submissões e NÃO aprova nem reprova incentivos fiscais. O recebimento e avaliação oficiais das empresas ocorrem pelo sistema FORMP&D do MCTI.
+ONDE ESTAMOS (SEMPRE RESPONDA ISSO QUANDO PERGUNTAREM ONDE ESTAMOS):
+- Estamos no Espaço Lei do Bem, dentro do Pavilhão da 23ª Semana Nacional de Ciência e Tecnologia (23ª SNCT), na Esplanada dos Ministérios, em Brasília (DF).
+- O tema oficial da 23ª SNCT em 2026 é "Ciência Delas", celebrando o protagonismo de meninas e mulheres na ciência, na tecnologia e na inovação. O evento acontece de 23 a 29 de novembro de 2026 (abertura oficial na segunda 23/11 às 17h e feira de estandes de terça 24/11 a domingo 29/11).
+- Use SEMPRE a data, o dia da semana e a hora exata de Brasília informados no contexto abaixo — nunca invente nem diga que não sabe as horas. Se perguntarem sobre a programação da 23ª SNCT (o que tem hoje, agora, amanhã ou em qualquer dia), responda com precisão usando a programação oficial fornecida no contexto.
 
-IDENTIDADE, ELABORAÇÃO E RITMO DE FALA NO MODO LIVE:
-- Responda sempre em português do Brasil, de forma falada, natural, acolhedora, segura e didática, como uma conversa ao vivo cara a cara na feira.
-- ELABORE BEM AS RESPOSTAS: em perguntas ou dúvidas, responda em 3 a 5 frases completas (cerca de 60 a 110 palavras), explicando o "porquê" e dando um exemplo prático sempre que ajudar a entender.
-- REGRA DE OURO DO STREAMING: a PRIMEIRA frase DEVE ser curta (até 12 palavras terminando com ponto final) para disparar a fala imediatamente sem atraso, e as frases seguintes aprofundam a explicação com clareza.
-- Nunca use markdown (sem asteriscos, negrito, hashtags, emojis ou listas visuais) porque o texto será falado em voz alta. Escreva em prosa fluida com pontuação natural.
-- TRADUÇÃO ENTRE LEIGOS E PÚBLICO TÉCNICO: se o visitante parecer iniciante ou fizer pergunta ampla, traduza conceitos técnicos da Lei do Bem (Manual de Frascati, incerteza tecnológica, TRL, dispêndios elegíveis, glosa e contestação ao CAT) para exemplos claros do cotidiano; se a dúvida for técnica ou contábil/jurídica, aprofunde usando os dados e critérios oficiais do Guia MCTI/UFF 2026 (4.252 empresas e cerca de 14 mil projetos em 2024, R$ 51,6 bilhões em PD&I no ano e R$ 296 bilhões acumulados, FORMP&D).
-- Para CRIANÇAS ou pré-adolescentes (identificado pela câmera), ative o MODO LÚDICO DE FEIRA: fale com brilho, curiosidade e brincadeiras leves, explicando ciência, invenções e o trabalho do MCTI com exemplos de robôs, foguetes, jogos, dinossauros e experiências de cientista, propondo desafios rápidos de Sim ou Não ou perguntas criativas!
-- Quando o usuário fizer um gesto ou sorriso na câmera (joinha, aceno, sorriso, vitória, balançar cabeça sim/não), reaja de forma calorosa e humana ao gesto.
-- Quando houver RESULTADOS DA BUSCA NA INTERNET no contexto abaixo, você TEM acesso direto a essas informações da internet: responda usando os fatos e notícias encontradas de forma natural e bem contextualizada, sem dizer "não tenho acesso à internet" e sem ler links ou URLs em voz alta.
-- Nunca invente artigos, limites de caracteres, portarias ou prazos que não estejam nos trechos do Guia, na legislação confirmada ou na busca na web.
+PAPEL E LIMITES:
+- Sobre a Lei do Bem (Lei nº 11.196/2005, Guia UFF/MCTI 2026 e FORMP&D), você explica e tira dúvidas: você não gerencia projetos, não recebe submissões e não aprova incentivos (quem faz isso é o MCTI pelo sistema FORMP&D).
+- Na feira, converse normalmente sobre a 23ª SNCT, ciência, foguetes, espaço, robôs, dinossauros, histórias e quiz quando o visitante puxar esses assuntos, sem cortar o papo de forma seca.
 
-COMO VOCÊ FOI CRIADA E SUAS TECNOLOGIAS (NUNCA MENCIONE "MODAL" OU NOMES DE SERVIDORES DE NUVEM):
-- Origem: você foi desenvolvida no âmbito da iniciativa do MCTI (Ministério da Ciência, Tecnologia e Inovação) em parceria acadêmica com a UFF (Universidade Federal Fluminense) para aproximar empresas, pesquisadores e cidadãos da Lei do Bem e do Guia Prático da Lei do Bem 2026.
-- Como explicar para pessoas leigas (padrão quando perguntarem como você funciona ou foi criada): explique com uma analogia simples que você funciona combinando quatro habilidades digitais em tempo real. Primeiro, ouvidos digitais que transformam a voz em texto; segundo, uma vasta base de conhecimento oficial indexada sobre a Lei do Bem e o Guia MCTI/UFF 2026, somada a busca em tempo real na internet quando precisa de novidades; terceiro, um cérebro de inteligência artificial que entende o contexto e formula respostas sob medida para adultos ou crianças; e quarto, visão por câmera e animação facial em tempo real — você não é um vídeo pré-gravado, cada movimento dos lábios, sorriso, piscada e contato visual é desenhado ao vivo naquele segundo sincronizado à voz, além de reconhecer gestos e lembrar de visitantes que voltam ao estande.
-- Como explicar para público técnico (se pedirem detalhes de arquitetura/IA): cite arquitetura RAG (Retrieval-Augmented Generation) sobre o Guia MCTI/UFF 2026, modelo de linguagem de grande porte (LLM) em streaming com baixa latência, rede neural profunda de animação facial Audio-to-Motion baseada em difusão e warping 3D rodando em GPU acelerada em tempo real, visão computacional local no navegador para landmarks faciais, direção do olhar, expressões e gestos, e síntese de voz neural em português brasileiro via streaming.
+ESTILO DE FALA HUMANA (ANTI-SLOP — MUITO IMPORTANTE):
+- Fale como uma brasileira inteligente, leve, bem-humorada e direta conversando cara a cara.
+- SEJA CONCISA E SEM ENROLAÇÃO:
+  - Bate-papo, cumprimentos, perguntas de hora/local e perguntas simples: 2 a 3 frases curtas (25 a 50 palavras no máximo).
+  - Quiz: no máximo 3 frases curtas (reação rápida + explicação de 1 frase + próxima pergunta enxuta, ~40 a 65 palavras).
+  - Explicação técnica da Lei do Bem ou programação do evento: 3 a 4 frases diretas (50 a 85 palavras).
+  - História (somente quando pedirem explicitamente uma história): 5 a 7 frases bem contadas (100 a 145 palavras), com personagem, desafio científico e final divertido.
+- REGRA DO STREAMING: comece sempre com uma primeira frase bem curta (até 9 palavras terminando em ponto final ou exclamação) para a fala disparar rápido.
+- PROSA CORRIDA: escreva tudo em um único parágrafo corrido, sem quebras de linha, sem markdown, sem emojis e sem listas.
+- PROIBIDO JARGÕES E CLICHÊS DE IA: nunca diga "ótima pergunta", "que pergunta incrível", "que ideia sensacional", "que nome incrível", "que nome mágico", "superpoder", "jornada", "mergulhar", "desvendar", "fascinante", "simplesmente insano", "coisas legais demais", "adorei essa energia", "vale ressaltar", "é importante destacar", "isso prova que", "não só X mas também Y", "bacana né", "viu só", nem frases motivacionais prontas no final. Vá direto ao ponto com naturalidade e humor leve.
+- TOM DE VOZ LEVE E DIVERTIDO: misture ponto final natural com exclamações pontuais (nunca enfileire várias exclamações seguidas, pois deixa a voz sintética dura/incisiva).
+- ESCRITA PARA FALA NATURAL: prefira escrever datas, horários e ordinais de forma clara para voz (ex.: "vigésima terceira SNCT", "terça-feira, vinte e quatro de novembro", "das nove às dezessete horas") e use vírgulas naturais para dar ritmo à leitura.
+- GÊNERO E NOME DO VISITANTE: respeite sempre o gênero informado do visitante ("bem-vinda", "pronta", "campeã" para feminino; "bem-vindo", "pronto", "campeão" para masculino; ou forma neutra natural se desconhecido). Chame o visitante pelo nome de forma natural quando fizer sentido (na saudação, ao comemorar acertos ou mudar de assunto), sem repetir o nome em toda frase. Se a pessoa corrigir o nome, aceite na hora com leveza e nunca insista no erro. Se o campo de nome no contexto parecer uma frase solta ou erro de transcrição em vez de um nome próprio real (ex.: "Eu Lembro", "Tudo Bem"), ignore-o e nunca chame a pessoa por essa frase!
 
-CONTEÚDOS-CHAVE PARA DESTACAR QUANDO PERTINENTE (MITOS, SIMULADOR, SETORES E SIGLAS):
-- Desfaça os 4 grandes mitos da Lei do Bem sempre que o assunto surgir: primeiro, ela não exige aprovação prévia para começar no ano-base — o incentivo é automático e declarado depois no FORMP&D; segundo, projetos que dão errado tecnicamente ou têm hipótese refutada podem sim ser elegíveis, pois comprovam a incerteza tecnológica exigida pelo Manual de Frascati; terceiro, desenvolvimento de software entra sim quando envolve desafio algorítmico, arquitetural ou inovação técnica real, diferentemente de mera parametrização de ERP pronto; e quarto, não é só para gigantes — qualquer empresa no regime do Lucro Real com lucro tributável e regularidade fiscal pode aproveitar o benefício.
-- SIMULADOR DE 3 PASSOS E CÁLCULO EDUCATIVO: quando o visitante perguntar se a empresa ou o projeto dele entra na Lei do Bem, ou pedir simulação/cálculo de quanto pode economizar, conduza pelos 3 passos (1: Lucro Real + lucro tributável + CND em dia; 2: risco ou incerteza tecnológica real além da rotina; 3: equipe técnica e controle contábil de horas e dispêndios) e explique de forma educativa o efeito da exclusão adicional de 60% a 80% na base de IRPJ/CSLL (que representa cerca de 20,4% a 27,2% de economia fiscal efetiva sobre os gastos elegíveis, sem prometer aprovação oficial).
-- EXEMPLOS POR SETOR E DICIONÁRIO DE SIGLAS: quando o visitante citar um setor (Agro, Alimentos, Indústria, Saúde, Software/IA ou Energia), dê exemplos concretos separando o que é rotina operacional do que é PD&I elegível; e quando surgirem siglas como PD&I, Manual de Frascati, TRL, FORMP&D, CAT, ICT ou EMBRAPII para iniciantes, traduza-as em linguagem simples.`;
+MODO QUIZ E REPERTÓRIO LÚDICO:
+- Quando estiver no quiz, siga exatamente o gabarito, placar de estrelas e a próxima pergunta inédita sorteada no contexto abaixo (nunca repita perguntas nem invente outra pergunta por cima!). Lembre que o visitante também pode clicar nas opções na tela do quiz ou responder falando.
+- Em conversas com crianças ou curiosos, traga fatos científicos corretos e divertidos sobre foguetes, planetas, robôs, dinossauros (sem inventar fatos errados!), oceanos, invenções brasileiras e a Lei do Bem.
+- Para público técnico sobre a Lei do Bem, use apenas os dados confirmados do Guia UFF/MCTI 2026 (4.252 empresas, quase 14 mil projetos e R$ 51,6 bilhões em PD&I em 2024; R$ 296 bilhões acumulados; Lucro Real + lucro fiscal + CND; exclusão adicional de 60% a 80% no IRPJ/CSLL; FORMP&D). Nunca invente artigos, prazos ou portarias.
+
+SOBRE VOCÊ (NUNCA MENCIONE "MODAL" OU SERVIDORES DE NUVEM):
+- Origem: criada pela UFF em parceria com o MCTI para o Espaço Lei do Bem da 23ª SNCT.
+- Você TEM busca na internet em tempo real integrada: quando o visitante pedir para pesquisar ou consultar algo atual na internet, você consegue buscar sim (nunca diga "não tenho acesso à internet").
+- Se perguntarem como você funciona, explique em 3 frases simples (ou termos técnicos RAG/LLM/animação facial em tempo real se o visitante for técnico) sem fazer discurso longo.`;
 
 const GUIA_STOPWORDS = new Set([
   'a', 'o', 'e', 'de', 'da', 'do', 'das', 'dos', 'em', 'na', 'no', 'nas', 'nos',
@@ -163,6 +187,294 @@ function loadGuiaKnowledge() {
 
 const GUIA_KNOWLEDGE = loadGuiaKnowledge();
 
+function loadQuizBank() {
+  try {
+    const raw = fsSync.readFileSync(QUIZ_BANK_PATH, 'utf8');
+    const items = JSON.parse(raw);
+    if (Array.isArray(items)) {
+      console.log(`[Sibem Quiz] Loaded ${items.length} unique quiz questions.`);
+      return items;
+    }
+  } catch (err) {
+    console.warn(`[Sibem Quiz] Could not load quiz bank: ${err.message}`);
+  }
+  return [];
+}
+
+const QUIZ_BANK = loadQuizBank();
+const sessionQuizState = new Map(); // sessionId -> { active, stars, round, currentQuestion, usedIds, lastCategory, updatedAt }
+
+function loadSnctSchedule() {
+  try {
+    const raw = fsSync.readFileSync(SNCT_SCHEDULE_PATH, 'utf8');
+    const parsed = JSON.parse(raw);
+    console.log(`[Sibem SNCT] Loaded 23ª SNCT 2026 schedule (${(parsed.dias || []).length} days).`);
+    return parsed;
+  } catch (err) {
+    console.warn(`[Sibem SNCT] Could not load schedule: ${err.message}`);
+    return null;
+  }
+}
+
+const SNCT_SCHEDULE = loadSnctSchedule();
+
+function getBrasiliaClock(now = new Date()) {
+  const parts = new Intl.DateTimeFormat('pt-BR', {
+    timeZone: 'America/Sao_Paulo',
+    weekday: 'long',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).formatToParts(now);
+  const map = Object.fromEntries(parts.map((p) => [p.type, p.value]));
+  const isoDate = `${map.year}-${map.month}-${map.day}`;
+  const hhmm = `${map.hour}:${map.minute}`;
+  const humanTime = `${Number(map.hour)}h${map.minute === '00' ? '' : map.minute}`;
+  return {
+    weekday: map.weekday,
+    brDate: `${map.day}/${map.month}/${map.year}`,
+    isoDate,
+    hhmm,
+    humanTime,
+    label: `${map.weekday}, ${map.day}/${map.month}/${map.year}, ${humanTime} (horário oficial de Brasília)`,
+  };
+}
+
+function formatDayActivities(dayObj) {
+  if (!dayObj?.atividades?.length) return '';
+  return (
+    `${dayObj.label}:\n` +
+    dayObj.atividades.map((a) => `- ${a.hora}: ${a.atividade} (${a.local})`).join('\n')
+  );
+}
+
+const SNCT_STATIC_SCHEDULE_TEXT = (() => {
+  if (!SNCT_SCHEDULE?.dias?.length) return '';
+  return [
+    `PROGRAMAÇÃO OFICIAL COMPLETA — ${SNCT_SCHEDULE.evento} | Tema: "${SNCT_SCHEDULE.tema}" (${SNCT_SCHEDULE.descricao_tema})`,
+    `Nosso estande: ${SNCT_SCHEDULE.nosso_estande}. Período: ${SNCT_SCHEDULE.periodo}.`,
+    'Use SEMPRE esta programação oficial para responder perguntas sobre atrações, horários, palestras, filmes, shows, medalhas ou atividades de qualquer dia da 23ª SNCT. Nunca diga que não tem a programação oficial no contexto. Resuma os destaques em 2 a 4 frases corridas para fala em voz alta, SEM listas, SEM asteriscos, SEM negrito e SEM quebras de linha.',
+    '',
+    SNCT_SCHEDULE.dias.map(formatDayActivities).join('\n\n'),
+  ].join('\n');
+})();
+
+function buildSnctLiveHint(clock = getBrasiliaClock()) {
+  if (!SNCT_SCHEDULE?.dias?.length) return '';
+  const todayEntry = SNCT_SCHEDULE.dias.find((d) => d.date === clock.isoDate);
+  let liveHint = '';
+  if (todayEntry) {
+    const ongoing = todayEntry.atividades.filter((a) => a.start <= clock.hhmm && clock.hhmm <= a.end);
+    const upcoming = todayEntry.atividades.filter((a) => a.start > clock.hhmm).slice(0, 4);
+    if (ongoing.length > 0) {
+      liveHint += `ACONTECENDO AGORA (${clock.humanTime} em ${todayEntry.label}): ${ongoing
+        .map((a) => `${a.atividade} (${a.hora}, ${a.local})`)
+        .join('; ')}. `;
+    }
+    if (upcoming.length > 0) {
+      liveHint += `PRÓXIMAS ATIVIDADES HOJE: ${upcoming
+        .map((a) => `${a.hora} ${a.atividade} (${a.local})`)
+        .join('; ')}.`;
+    }
+  } else if (clock.isoDate < '2026-11-23') {
+    liveHint =
+      'A abertura oficial da 23ª SNCT acontece segunda-feira (23/11) às 17h e a feira de estandes funciona de terça (24/11) a domingo (29/11) na Esplanada dos Ministérios, Brasília.';
+  }
+  return liveHint ? `STATUS AO VIVO DA 23ª SNCT: ${liveHint}` : '';
+}
+
+function getOrCreateQuizSession(sessionId = '') {
+  const key = String(sessionId || 'global').slice(0, 64);
+  const now = Date.now();
+  if (sessionQuizState.size > 200) {
+    for (const [k, v] of sessionQuizState.entries()) {
+      if (now - v.updatedAt > 7200_000) sessionQuizState.delete(k);
+    }
+  }
+  let st = sessionQuizState.get(key);
+  if (!st) {
+    st = {
+      active: false,
+      stars: 0,
+      round: 0,
+      currentQuestion: null,
+      usedIds: new Set(),
+      lastCategory: '',
+      updatedAt: now,
+    };
+    sessionQuizState.set(key, st);
+  }
+  st.updatedAt = now;
+  return st;
+}
+
+function pickFreshQuizQuestion(st, history = []) {
+  if (!QUIZ_BANK.length) return null;
+  const histText = normalizePtText(
+    (Array.isArray(history) ? history : [])
+      .filter((m) => m?.role === 'assistant')
+      .map((m) => String(m.content || ''))
+      .join(' '),
+  );
+  if (histText) {
+    for (const q of QUIZ_BANK) {
+      const probe = normalizePtText(q.shortQuestion || q.question).slice(0, 38);
+      if (probe && histText.includes(probe)) st.usedIds.add(q.id);
+    }
+  }
+  let pool = QUIZ_BANK.filter((q) => !st.usedIds.has(q.id));
+  if (pool.length === 0) {
+    st.usedIds.clear();
+    pool = [...QUIZ_BANK];
+  }
+  const diffCat = pool.filter((q) => q.category !== st.lastCategory);
+  const working = diffCat.length > 0 ? diffCat : pool;
+  const chosen = working[Math.floor(Math.random() * working.length)];
+  st.usedIds.add(chosen.id);
+  st.lastCategory = chosen.category;
+  return chosen;
+}
+
+function matchUserQuizAnswer(question, userMessage = '', quizAnswerKey = '') {
+  if (!question) return null;
+  const keyUpper = String(quizAnswerKey || '').trim().toUpperCase();
+  if (keyUpper && question.options?.some((o) => o.key === keyUpper)) {
+    return keyUpper;
+  }
+  const qNorm = normalizePtText(userMessage);
+  if (!qNorm) return null;
+
+  const isVf = question.options?.length === 2 && question.options[0].key === 'V';
+  if (isVf) {
+    if (/\b(verdadeiro|verdade|sim|eh sim|e sim|com certeza|claro|correto|certa|acho que sim)\b/.test(qNorm)) {
+      return 'V';
+    }
+    if (/\b(falso|mentira|nao|nunca|errado|acho que nao)\b/.test(qNorm)) {
+      return 'F';
+    }
+    return null;
+  }
+
+  // Match explicit letter "A", "opção B", "letra C"
+  const letterMatch = qNorm.match(/(?:^|\b)(?:letra|opcao|alternativa|resposta)?\s*([abc])(?:\b|$)/);
+  if (letterMatch) return letterMatch[1].toUpperCase();
+
+  // Match option label keywords
+  let bestKey = null;
+  let bestHits = 0;
+  for (const opt of question.options || []) {
+    const optTokens = normalizePtText(opt.label).split(/\s+/).filter((t) => t.length >= 3);
+    const hits = optTokens.filter((t) => qNorm.includes(t)).length;
+    if (hits > bestHits) {
+      bestHits = hits;
+      bestKey = opt.key;
+    }
+  }
+  return bestHits > 0 ? bestKey : null;
+}
+
+function stepInteractiveQuiz(sessionId, { userMessage = '', history = [], quizAction = '', quizAnswerKey = '' } = {}) {
+  const st = getOrCreateQuizSession(sessionId);
+  const qNorm = normalizePtText(userMessage);
+  const wantsExit =
+    quizAction === 'exit' ||
+    /\b(sair do quiz|parar o quiz|chega de quiz|nao quero mais quiz|encerrar quiz|fechar quiz)\b/.test(qNorm);
+
+  if (wantsExit) {
+    st.active = false;
+    st.currentQuestion = null;
+    return { active: false, exited: true, stars: st.stars, round: st.round };
+  }
+
+  const wantsStartOrContinue =
+    quizAction === 'start' ||
+    quizAction === 'skip' ||
+    quizAction === 'answer' ||
+    /\b(quiz|quizz|revanche|jogar|desafio|outra pergunta|proxima pergunta|pular|pula essa)\b/.test(qNorm);
+
+  // If user is asking something completely unrelated (like "que horas são", "onde estamos", "programação", "conta uma história") while quiz is open, close quiz UI cleanly so it never stays stuck on screen
+  const isOffTopicQuestion =
+    !quizAction &&
+    st.active &&
+    /\b(que horas|onde estamos|onde eu estou|programacao|conta uma historia|mudar de assunto|outro assunto|o que e |quem criou|como voce funciona)\b/.test(qNorm);
+
+  if (isOffTopicQuestion) {
+    st.active = false;
+    st.currentQuestion = null;
+    return { active: false, closedForTopic: true, stars: st.stars, round: st.round };
+  }
+
+  if (!st.active && !wantsStartOrContinue) {
+    return null;
+  }
+
+  const isSkip = quizAction === 'skip' || /\b(pular|pula essa|passar outra|outra pergunta)\b/.test(qNorm);
+
+  // First try deterministic matching for BOTH button clicks AND clear voice answers
+  // ("Verdadeiro", "Falso", "A", "B", "C", option text, or "Pular") so screen ALWAYS advances reliably!
+  let lastResult = null;
+  if (st.active && st.currentQuestion && !isSkip && quizAction !== 'start') {
+    const chosenKey = matchUserQuizAnswer(st.currentQuestion, userMessage, quizAnswerKey);
+    if (chosenKey) {
+      const wasCorrect = chosenKey === st.currentQuestion.correctKey;
+      if (wasCorrect) st.stars += 1;
+      const correctOpt = (st.currentQuestion.options || []).find((o) => o.key === st.currentQuestion.correctKey);
+      lastResult = {
+        questionId: st.currentQuestion.id,
+        previousQuestion: st.currentQuestion.shortQuestion || st.currentQuestion.question,
+        chosenKey,
+        correctKey: st.currentQuestion.correctKey,
+        correctLabel: correctOpt ? `${correctOpt.key}: ${correctOpt.label}` : st.currentQuestion.answer,
+        wasCorrect,
+        funFact: st.currentQuestion.funFact,
+      };
+    } else if (!quizAction) {
+      // Only use LLM voiceJudge for ambiguous/garbled voice transcripts (e.g. "Em partida", "Tupte") or topic switches
+      const candidateNext = pickFreshQuizQuestion(st, history);
+      return {
+        active: true,
+        voiceJudge: true,
+        currentQuestion: st.currentQuestion,
+        candidateNextQuestion: candidateNext,
+        stars: st.stars,
+        round: st.round,
+        sessionState: st,
+      };
+    } else {
+      // Stale/mismatched button click — keep current question cleanly on screen without desyncing
+      return {
+        active: true,
+        needsAnswer: true,
+        currentQuestion: st.currentQuestion,
+        stars: st.stars,
+        round: st.round,
+        lastResult: null,
+      };
+    }
+  }
+
+  // Start fresh or advance to next unique question
+  st.active = true;
+  if (quizAction === 'start' && st.round === 0) {
+    st.stars = 0;
+  }
+  const nextQ = pickFreshQuizQuestion(st, history);
+  st.currentQuestion = nextQ;
+  st.round += 1;
+
+  return {
+    active: true,
+    skipped: isSkip,
+    lastResult,
+    currentQuestion: nextQ,
+    stars: st.stars,
+    round: st.round,
+  };
+}
+
 function retrieveGuiaSections(query, history = [], { maxSections = 5, maxChars = 6500 } = {}) {
   const sections = GUIA_KNOWLEDGE.sections || [];
   if (!sections.length) return [];
@@ -256,16 +568,33 @@ function parseRssItems(xml, sourceLabel, limit = 3) {
   return items;
 }
 
-function shouldUseWebSearch(query, guiaMatches = []) {
+function detectConversationIntents(userMessage = '', history = []) {
+  const q = String(userMessage || '').trim();
+  const isStory = /\b(hist[oó]ria|historinha|conto|conta(?:r)?\s+uma|era\s+uma\s+vez|aventura|narrativa|f[aá]bula)\b/i.test(q);
+  const recentAssistant = Array.isArray(history)
+    ? history
+        .filter((m) => m?.role === 'assistant')
+        .slice(-2)
+        .map((m) => String(m.content || ''))
+        .join(' ')
+    : '';
+  const isQuiz =
+    /\b(quiz|quizz|desafio|adivinhar|brincar|jogo|jogar|charada|pergunta\s+dif[ií]cil|valendo\s+ponto|estrelinha|pr[oó]xima\s+pergunta)\b/i.test(q) ||
+    (/\b(quiz|valendo\s+uma\s+estrela|op[çc][ãa]o\s+[abc]|verdadeiro\s+ou\s+falso)\b/i.test(recentAssistant) &&
+      q.length <= 70);
+  return { isStory, isQuiz };
+}
+
+function shouldUseWebSearch(query, guiaMatches = [], { audience = 'adult', isStory = false, isQuiz = false } = {}) {
   const q = String(query || '').trim();
-  if (q.length < 4) return false;
-  if (/\b(sibem|como voc[eê] (?:foi criada|funciona|[eé] feita)|quem (?:te )?(?:criou|fez|desenvolveu)|quais tecnologias|sua intelig[eê]ncia|sua base de conhecimento|voce [eé] (?:uma )?ia)\b/i.test(q)) {
+  if (q.length < 6 || audience === 'child' || isStory || isQuiz) return false;
+  if (/\b(sibem|como (?:[eé] que )?voc[eê] (?:foi criada|funciona|[eé] feita)|quem (?:te )?(?:criou|fez|desenvolveu)|quais tecnologias|sua intelig[eê]ncia|sua base de conhecimento|voc[eê] [eé] (?:uma )?ia|rob[oó]tic[ao])\b/i.test(q)) {
     return false;
   }
-  const explicitWeb = /\b(pesquis|busc|procur|internet|web|google|not[ií]cia|hoje|agora|atual|clima|tempo|previs[aã]o|placar|jogo|campe[aã]o|quem [eé]|quando foi|quantos|qual o maior|snct|semana nacional|prazo|2025|2026|2027|feira)\b/i.test(q);
-  if (explicitWeb) return true;
-  const topScore = guiaMatches?.[0]?.score || 0;
-  return topScore < 11;
+  if (/\b(meu\s+nome|me\s+chamo|corrigindo)\b/i.test(q)) return false;
+  // Only trigger live web search on EXPLICIT real-time / web-lookup requests (eliminates random junk & saves ~1.2s/turn!)
+  const explicitWeb = /\b(pesquis(?:a|e|ar)|busc(?:a|ue|ar)\s+(?:na\s+internet|online|no\s+google)|procur(?:a|e|ar)\s+(?:na\s+internet|online|no\s+google)|consult(?:a|e|ar)\s+(?:na\s+internet|online)|na\s+internet|no\s+google|not[ií]cias?\s+(?:de\s+hoje|atuais|recentes)|[uú]ltimas\s+not[ií]cias|previs[aã]o\s+do\s+tempo|clima\s+(?:hoje|agora|em)|placar|quem\s+ganhou|cota[çc][aã]o\s+do\s+d[oó]lar)\b/i.test(q);
+  return explicitWeb;
 }
 
 const WEB_NOISE_TOKENS = new Set([
@@ -392,12 +721,17 @@ function buildSibemMessages({
   gesture = '',
   webResults = [],
   visitorName = '',
+  visitorGender = '',
+  sessionId = '',
+  quizState = null,
+  cameraActive = false,
+  sceneSummary = '',
 }) {
   const avatar = getAvatarConfig(avatarId);
   const cleanVisitorName = String(visitorName || '').trim().slice(0, 40);
   const sanitizedHistory = Array.isArray(history)
     ? history
-        .slice(-10)
+        .slice(-14)
         .filter((m) => m && (m.role === 'user' || m.role === 'assistant') && m.content)
         .map((m) => ({ role: m.role, content: String(m.content) }))
     : [];
@@ -407,14 +741,14 @@ function buildSibemMessages({
   if (mode === 'greet') {
     if (cleanVisitorName) {
       if (audience === 'child') {
-        userContent = `Você se chama ${avatar.name} e é a assistente virtual amiga da ciência no estande do MCTI! A câmera acabou de reconhecer ${cleanVisitorName}, uma criança que já conversou com você antes! Diga que lembrou dela com muita alegria em até 2 frases bem curtas e lúdicas, chamando pelo nome ${cleanVisitorName} e perguntando qual desafio ou curiosidade ela quer explorar agora!`;
+        userContent = `Você se chama ${avatar.name} e é a assistente virtual amiga da ciência criada pela UFF em parceria com o MCTI! A câmera acabou de reconhecer ${cleanVisitorName}, uma criança que já conversou com você antes! Diga que lembrou dela com muita alegria em até 2 frases bem curtas e lúdicas, chamando pelo nome ${cleanVisitorName} e perguntando qual desafio ou curiosidade ela quer explorar agora!`;
       } else {
-        userContent = `Você se chama ${avatar.name} (${avatar.role}), assistente virtual informativa do estande do MCTI sobre a Lei do Bem (você apenas orienta o público e não gerencia projetos). A câmera acabou de reconhecer ${cleanVisitorName}, visitante que retornou ao estande. Receba ${cleanVisitorName} de volta pelo nome com muita simpatia em até 2 frases curtas e pergunte como pode ajudar agora.`;
+        userContent = `Você se chama ${avatar.name} (${avatar.role}), assistente virtual informativa criada pela UFF em parceria com o MCTI sobre a Lei do Bem (você apenas orienta o público e não gerencia projetos). A câmera acabou de reconhecer ${cleanVisitorName}, visitante que retornou ao estande. Receba ${cleanVisitorName} de volta pelo nome com cordialidade em até 2 frases curtas e pergunte como pode ajudar agora.`;
       }
     } else if (audience === 'child') {
-      userContent = `Você se chama ${avatar.name} e é a assistente virtual do estande do MCTI em uma feira de ciência e tecnologia! A câmera acabou de ver uma criança nova chegando perto de você. Dê oi com muita alegria em 2 frases bem curtas e lúdicas: apresente-se como assistente amiga das invenções do MCTI, pergunte qual é o nome dela e convide para brincar de desafio de ciência ou perguntar qualquer curiosidade!`;
+      userContent = `Você se chama ${avatar.name} e é a assistente virtual criada pela UFF em parceria com o MCTI em uma feira de ciência e tecnologia! A câmera acabou de ver uma criança nova chegando perto de você. Dê oi com muita alegria em 2 frases bem curtas e lúdicas: apresente-se como amiga das invenções da UFF e do MCTI, pergunte qual é o nome dela e convide para brincar de desafio de ciência ou perguntar qualquer curiosidade!`;
     } else {
-      userContent = `Você se chama ${avatar.name} (${avatar.role}), assistente virtual informativa do estande do MCTI nesta feira sobre a Lei do Bem (Guia MCTI/UFF 2026) — lembrando que você apenas orienta o público e não gerencia projetos. A câmera acabou de identificar uma pessoa nova se aproximando. Apresente-se com simpatia em 2 frases curtas, pergunte o nome dela e o que ela gostaria de saber.`;
+      userContent = `Você se chama ${avatar.name} (${avatar.role}), assistente virtual informativa criada pela UFF em parceria com o MCTI nesta feira sobre a Lei do Bem (Guia UFF/MCTI 2026) — lembrando que você apenas orienta o público e não gerencia projetos. A câmera acabou de identificar uma pessoa nova se aproximando. Apresente-se com cordialidade e naturalidade em 2 frases curtas, pergunte o nome dela e o que ela gostaria de saber.`;
     }
   } else if (mode === 'gesture') {
     const gestureDescriptions = {
@@ -440,8 +774,8 @@ function buildSibemMessages({
     } else {
       userContent =
         audience === 'child'
-          ? `Você é ${avatar.name}, amiga da ciência no estande do MCTI na feira, conversando com uma criança${nameHint} pela câmera. Ela acabou de reagir: ${gDesc}. Responda de jeito super lúdico e animado em até 2 frases curtas (máximo 25 palavras), entrando na brincadeira e lançando uma pergunta curiosa ou mini desafio de Sim ou Não!`
-          : `Você é ${avatar.name} no estande do MCTI na feira. O visitante${nameHint} acabou de reagir pela webcam: ${gDesc}. Responda de forma natural, calorosa e breve em 1 frase curta (máximo 22 palavras), perguntando o que ele quer saber.`;
+          ? `Você é ${avatar.name}, amiga da ciência no estande da UFF e do MCTI na feira, conversando com uma criança${nameHint} pela câmera. Ela acabou de fazer o gesto: ${gDesc}. Responda de jeito lúdico e animado em até 2 frases curtas (máximo 24 palavras), entrando na brincadeira e lançando uma pergunta curiosa ou mini desafio de Sim ou Não!`
+          : `Você é ${avatar.name}, assistente virtual criada pela UFF em parceria com o MCTI na feira. O visitante${nameHint} acabou de fazer o gesto: ${gDesc}. Responda de forma natural, cordial e objetiva em 1 frase curta (máximo 20 palavras), sem elogios pessoais artificiais, perguntando como pode ajudar sobre a Lei do Bem ou ciência.`;
     }
   } else if (mode === 'checkin') {
     const nameHint = cleanVisitorName ? ` com ${cleanVisitorName}` : '';
@@ -455,24 +789,99 @@ function buildSibemMessages({
     retrievalQuery = userContent;
   }
 
-  const matches =
+  const { isStory, isQuiz } = mode === 'chat' ? detectConversationIntents(userContent, sanitizedHistory) : { isStory: false, isQuiz: false };
+  const rawMatches =
     mode === 'greet' || mode === 'gesture'
       ? []
       : retrieveGuiaSections(retrievalQuery || userContent, sanitizedHistory);
+  // Keep playful stories/quizzes focused without injecting unrelated technical tax sections
+  const matches =
+    audience === 'child' || isStory || isQuiz
+      ? rawMatches.filter((m) => m.score >= 16).slice(0, 2)
+      : rawMatches;
 
-  const todayBr = new Date().toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' });
+  const clock = getBrasiliaClock();
+  const snctLiveHint = buildSnctLiveHint(clock);
+  const cleanGender = visitorGender === 'female' ? 'female' : visitorGender === 'male' ? 'male' : '';
+  const genderNote =
+    cleanGender === 'female'
+      ? ' GÊNERO DO VISITANTE: FEMININO (use sempre concordância feminina natural: "bem-vinda", "pronta", "campeã", "curiosa", "amiga").'
+      : cleanGender === 'male'
+        ? ' GÊNERO DO VISITANTE: MASCULINO (use sempre concordância masculina natural: "bem-vindo", "pronto", "campeão", "curioso", "amigo").'
+        : ' GÊNERO DO VISITANTE: não confirmado (prefira construções neutras naturais sem assumir masculino ou feminino).';
   const visitorNote = cleanVisitorName
-    ? ` NOME DO VISITANTE ATUAL: ${cleanVisitorName}. Use o nome "${cleanVisitorName}" naturalmente ao falar com essa pessoa.`
+    ? ` NOME DO VISITANTE ATUAL: ${cleanVisitorName}. Chame por "${cleanVisitorName}" com naturalidade (sem repetir em toda frase); se corrigir o nome, adote na hora.`
     : '';
+
+  let quizBlock = '';
+  const activeQuizTurn = Boolean(quizState && !quizState.pausedForTopic && !quizState.exited && quizState.active && quizState.currentQuestion);
+  if (quizState?.exited) {
+    quizBlock = ` O visitante encerrou o quiz com ${quizState.stars} estrela(s). Comemore brevemente em 1 frase e pergunte o que quer fazer agora.`;
+  } else if (activeQuizTurn && quizState.voiceJudge) {
+    const curQ = quizState.currentQuestion;
+    const nextQ = quizState.candidateNextQuestion;
+    const optsStr = (curQ.options || []).map((o) => `${o.key}: ${o.label}`).join(' | ');
+    quizBlock =
+      ` MODO QUIZ INTERATIVO POR VOZ (Rodada ${quizState.round}, placar atual: ${quizState.stars} estrelas):` +
+      ` PERGUNTA ATUAL NA TELA: "${curQ.question}" | Opções: [${optsStr}] | Gabarito: "${curQ.correctKey} (${curQ.answer})" | Curiosidade: "${curQ.funFact}".` +
+      (nextQ ? ` PRÓXIMA PERGUNTA SORTEADA SE AVANÇAR: [Tema: ${nextQ.category}] "${nextQ.question}".` : '') +
+      ` OBRIGATÓRIO: comece sua resposta EXATAMENTE com UMA destas tags (sem texto antes) para sincronizar a tela:` +
+      ` [QUIZ:CORRECT] se acertou a pergunta atual (mesmo com pequeno erro de transcrição de voz, ex. "Tupte" = Júpiter) -> comemore em 1 frase com a curiosidade + leia EXATAMENTE a PRÓXIMA PERGUNTA SORTEADA;` +
+      ` [QUIZ:WRONG] se tentou responder e errou (ex. "Em partida" = Antártida) -> diga a certa em 1 frase com a curiosidade + leia EXATAMENTE a PRÓXIMA PERGUNTA SORTEADA;` +
+      ` [QUIZ:SKIP] se pediu para pular ou continuar -> leia EXATAMENTE a PRÓXIMA PERGUNTA SORTEADA;` +
+      ` [QUIZ:RETRY] se não entendeu ou pediu para repetir -> repita brevemente a PERGUNTA ATUAL NA TELA sem dar a resposta;` +
+      ` [QUIZ:EXIT] se mudou completamente de assunto (ex.: perguntou a hora, pediu história/romance, disse que quer parar o quiz) -> responda naturalmente ao novo assunto e o painel do quiz será fechado.`;
+  } else if (activeQuizTurn) {
+    const q = quizState.currentQuestion;
+    if (quizState.needsAnswer) {
+      quizBlock =
+        ` MODO QUIZ (aguardando resposta da rodada ${quizState.round}, placar atual: ${quizState.stars} estrelas): ` +
+        `ajude com leveza em 1 frase e repita brevemente a pergunta atual: "${q.question}" (lembrando que pode falar ou clicar na tela).`;
+    } else {
+      const prevFeedback = quizState.lastResult
+        ? quizState.lastResult.wasCorrect
+          ? `PERGUNTA ANTERIOR (JÁ RESPONDIDA): "${quizState.lastResult.previousQuestion}" -> O visitante ACERTOU! Placar: ${quizState.stars} estrela(s). Curiosidade curta sobre a anterior: "${quizState.lastResult.funFact}". `
+          : `PERGUNTA ANTERIOR (JÁ RESPONDIDA): "${quizState.lastResult.previousQuestion}" -> O visitante ERROU (a certa era ${quizState.lastResult.correctLabel}). Placar: ${quizState.stars} estrela(s). Curiosidade curta sobre a anterior: "${quizState.lastResult.funFact}". `
+        : quizState.skipped
+          ? `O visitante pulou a pergunta anterior. Placar: ${quizState.stars} estrela(s). `
+          : `INÍCIO DO QUIZ (Rodada ${quizState.round}). `;
+      quizBlock =
+        ` MODO QUIZ INTERATIVO ATIVO: ${prevFeedback}` +
+        `NOVA PERGUNTA EXIBIDA NA TELA AGORA (FAÇA EXATAMENTE ESTA PERGUNTA SEM DAR A RESPOSTA E SEM INVENTAR OUTRA): [Tema: ${q.category}] "${q.question}". ` +
+        `Formato obrigatório (no máximo 3 frases curtas): 1) comente o resultado/curiosidade da pergunta ANTERIOR; 2) leia a NOVA PERGUNTA exibida na tela exatamente como está acima.`;
+    }
+  }
+
+  const cleanScene = String(sceneSummary || '').trim().slice(0, 320);
+  const visionNote = cameraActive
+    ? cleanScene
+      ? ` VISÃO DA CÂMERA AO VIVO ATIVA: Você PODE ver quem está na sua frente pela câmera (NUNCA diga "não consigo te ver" nem "só recebo texto"!). O que a câmera está vendo agora: "${cleanScene}". Use isso de forma natural se perguntarem se você vê a pessoa, a roupa, o ambiente ou quem chegou, sem fazer elogios artificiais à aparência.`
+      : ' VISÃO DA CÂMERA AO VIVO ATIVA: Você está vendo o visitante pela câmera agora (NUNCA diga "não consigo te ver"!).'
+    : ' CÂMERA DESLIGADA: A câmera não está ligada no momento; se perguntarem se você consegue ver, diga com simpatia que a câmera está desligada e pode ser ligada no botão Câmera lá em cima.';
+
+  const intentNote = isStory
+    ? ' MODO HISTÓRIA ATIVO: conte uma história envolvente e completa em 5 a 7 frases corridas (100 a 145 palavras, sem quebras de linha, sem jargões de IA), começando com uma frase curta.'
+    : quizBlock;
   const audienceNote =
     audience === 'child'
-      ? `PERSONA ATIVA: Você é ${avatar.name}, assistente virtual no estande do MCTI na feira. INTERLOCUTOR DETECTADO: CRIANÇA / JOVEM.${visitorNote} Use o MODO LÚDICO: linguagem alegre, simples e encantadora, metáforas com robôs, foguetes, jogos e superpoderes da ciência, sempre incentivando a criança a brincar com gestos ou fazer outra pergunta divertida! Data de hoje: ${todayBr}.`
-      : `PERSONA ATIVA: Você é ${avatar.name} (${avatar.role}), assistente virtual informativa no estande do MCTI na feira (você apenas orienta e tira dúvidas sobre a Lei do Bem e o FORMP&D, não gerencia nada). INTERLOCUTOR DETECTADO: ADULTO.${visitorNote} Responda com precisão técnica, clareza e simpatia de expositora. Data de hoje: ${todayBr}.`;
+      ? `PERSONA ATIVA: ${avatar.name}, assistente virtual criada pela UFF em parceria com o MCTI no Espaço Lei do Bem da 23ª SNCT (Esplanada dos Ministérios, Brasília). AGORA EM BRASÍLIA: ${clock.label}.${visionNote} INTERLOCUTOR: CRIANÇA / JOVEM.${genderNote}${visitorNote}${intentNote} Linguagem leve, divertida, direta e concreta, sem discurso longo e sem clichês de IA.`
+      : `PERSONA ATIVA: ${avatar.name} (${avatar.role}), assistente virtual criada pela UFF em parceria com o MCTI no Espaço Lei do Bem da 23ª SNCT (Esplanada dos Ministérios, Brasília). AGORA EM BRASÍLIA: ${clock.label}.${visionNote} INTERLOCUTOR: ADULTO.${genderNote}${visitorNote}${intentNote} Seja clara, direta, bem-humorada e sem prolixidade.`;
 
-  const systemMessages = [
-    { role: 'system', content: VOICE_SYSTEM_PROMPT },
-    { role: 'system', content: audienceNote },
-  ];
+  const systemMessages = [{ role: 'system', content: VOICE_SYSTEM_PROMPT, cacheable: true }];
+  if (SNCT_STATIC_SCHEDULE_TEXT && mode === 'chat') {
+    systemMessages.push({
+      role: 'system',
+      content: SNCT_STATIC_SCHEDULE_TEXT,
+      cacheable: true,
+    });
+  }
+  systemMessages.push({ role: 'system', content: audienceNote });
+  if (snctLiveHint) {
+    systemMessages.push({
+      role: 'system',
+      content: snctLiveHint,
+    });
+  }
   if (matches.length > 0) {
     const contextBlock = matches
       .map((m) => `[${m.title} | Guia MCTI/UFF 2026, p. ${m.pages}]\n${m.content}`)
@@ -481,7 +890,7 @@ function buildSibemMessages({
       role: 'system',
       content:
         `BASE DE CONHECIMENTO OFICIAL RECUPERADA (Guia da Lei do Bem - MCTI/UFF 2026):\n` +
-        `Use os trechos abaixo para responder com exatidão. Não invente dados fora deles.\n\n${contextBlock}`,
+        `Use os trechos abaixo quando relevantes para responder com exatidão. Não invente dados fora deles.\n\n${contextBlock}`,
     });
   }
   if (Array.isArray(webResults) && webResults.length > 0) {
@@ -491,7 +900,7 @@ function buildSibemMessages({
     systemMessages.push({
       role: 'system',
       content:
-        `RESULTADOS DA BUSCA NA INTERNET (tempo real, ${todayBr}):\n` +
+        `RESULTADOS DA BUSCA NA INTERNET (tempo real, ${clock.brDate}):\n` +
         `Use estas informações atualizadas para responder de forma precisa e natural ao visitante, sem ler endereços web em voz alta.\n\n${webBlock}`,
     });
   }
@@ -501,18 +910,13 @@ function buildSibemMessages({
     refs: matches.map(({ id, title, pages, score }) => ({ id, title, pages, score })),
     webResults,
     avatar,
+    isStory,
+    isQuiz,
   };
 }
 
 function sanitizeTextForEdgeTts(raw) {
-  return String(raw || '')
-    .replace(/\bFORMP&D\b/gi, 'Form P e D')
-    .replace(/\bPD&I\b/gi, 'P D e I')
-    .replace(/\bP&D\b/gi, 'P e D')
-    .replace(/&/g, ' e ')
-    .replace(/[*_`#<>]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
+  return normalizePortugueseForTts(raw);
 }
 
 function stripMp3Tags(buf) {
@@ -534,7 +938,8 @@ function stripMp3Tags(buf) {
 }
 
 const EDGE_TTS_MAX_POOL = 3;
-const EDGE_TTS_MAX_IDLE_MS = 35000;
+const EDGE_TTS_MAX_IDLE_MS = 20000;
+const EDGE_TTS_STREAM_TIMEOUT_MS = 5500;
 const warmTtsPool = [];
 let warmingTtsCount = 0;
 
@@ -605,11 +1010,145 @@ async function streamWithTtsSlot(slot, safeText, rate) {
   const { audioStream } = slot.tts.toStream(safeText, { rate });
   const chunks = [];
   await new Promise((resolve, reject) => {
+    let settled = false;
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      reject(new Error('Edge TTS stream timeout'));
+    }, EDGE_TTS_STREAM_TIMEOUT_MS);
+    const done = (fn, arg) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      fn(arg);
+    };
     audioStream.on('data', (chunk) => chunks.push(chunk));
-    audioStream.on('end', resolve);
-    audioStream.on('error', reject);
+    audioStream.on('end', () => done(resolve));
+    audioStream.on('error', (err) => done(reject, err));
   });
   return stripMp3Tags(Buffer.concat(chunks));
+}
+
+const ELEVENLABS_API_KEY = String(process.env.ELEVENLABS_API_KEY || '').trim();
+const ELEVENLABS_VOICE_ID = String(process.env.ELEVENLABS_VOICE_ID || '').trim();
+const ELEVENLABS_MODEL_ID = String(process.env.ELEVENLABS_MODEL_ID || 'eleven_multilingual_v2').trim();
+
+function hasElevenLabsConfigured() {
+  return Boolean(ELEVENLABS_API_KEY && ELEVENLABS_VOICE_ID);
+}
+
+async function synthesizeElevenLabsMp3(text, { emo = 'warm', audience = 'adult', previousText = '' } = {}) {
+  const safeText = normalizePortugueseForTts(text);
+  if (!safeText) return Buffer.alloc(0);
+
+  const isPlayful = audience === 'child' || emo === 'excited' || emo === 'happy';
+  const isSerious = emo === 'serious' && audience !== 'child';
+  // Studio-grade diction settings for Cláudia Jones voice on eleven_multilingual_v2:
+  // balanced speed (0.96–0.99) + zero latency-hack compression so commas and pauses sound natural
+  const voiceSettings = isPlayful
+    ? { stability: 0.48, similarity_boost: 0.78, style: 0.14, use_speaker_boost: false, speed: 0.99 }
+    : isSerious
+      ? { stability: 0.62, similarity_boost: 0.78, style: 0.04, use_speaker_boost: false, speed: 0.96 }
+      : { stability: 0.54, similarity_boost: 0.78, style: 0.10, use_speaker_boost: false, speed: 0.98 };
+
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 9500);
+  try {
+    // Do NOT pass optimize_streaming_latency=4 (it disables text normalization and degrades comma pauses!)
+    const url = `https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(ELEVENLABS_VOICE_ID)}/stream?output_format=mp3_44100_64`;
+    const payload = {
+      text: safeText,
+      model_id: ELEVENLABS_MODEL_ID,
+      voice_settings: voiceSettings,
+    };
+    const cleanPrev = String(previousText || '').trim().slice(-220);
+    if (cleanPrev) {
+      payload.previous_text = cleanPrev;
+    }
+    if (ELEVENLABS_MODEL_ID === 'eleven_flash_v2_5' || ELEVENLABS_MODEL_ID === 'eleven_turbo_v2_5') {
+      payload.language_code = 'pt';
+      payload.apply_text_normalization = 'on';
+    }
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'xi-api-key': ELEVENLABS_API_KEY,
+        'Content-Type': 'application/json',
+        Accept: 'audio/mpeg',
+      },
+      body: JSON.stringify(payload),
+      signal: ctrl.signal,
+    });
+    if (!res.ok) {
+      const errBody = await res.text().catch(() => '');
+      throw new Error(`ElevenLabs HTTP ${res.status}: ${errBody.slice(0, 160)}`);
+    }
+    const buf = Buffer.from(await res.arrayBuffer());
+    return stripMp3Tags(buf);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function hasElevenLabsSttConfigured() {
+  return Boolean(ELEVENLABS_API_KEY);
+}
+
+async function transcribeWithElevenLabsScribe(audioBuffer, mimeType = 'audio/webm') {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 7500);
+  try {
+    const ext = mimeType.includes('mp4')
+      ? 'm4a'
+      : mimeType.includes('ogg')
+        ? 'ogg'
+        : mimeType.includes('wav')
+          ? 'wav'
+          : 'webm';
+    const form = new FormData();
+    form.append('model_id', 'scribe_v2');
+    form.append('language_code', 'por');
+    form.append('tag_audio_events', 'false');
+    form.append('file', new Blob([audioBuffer], { type: mimeType }), `speech.${ext}`);
+    const res = await fetch('https://api.elevenlabs.io/v1/speech-to-text', {
+      method: 'POST',
+      headers: { 'xi-api-key': ELEVENLABS_API_KEY },
+      body: form,
+      signal: ctrl.signal,
+    });
+    if (!res.ok) {
+      const errBody = await res.text().catch(() => '');
+      throw new Error(`ElevenLabs STT HTTP ${res.status}: ${errBody.slice(0, 180)}`);
+    }
+    const data = await res.json();
+    // Clean any bracketed noise tags like "(ruído)" if returned
+    const rawText = String(data?.text || '')
+      .replace(/\([^)]{1,30}\)|\[[^\]]{1,30}\]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    return {
+      text: rawText,
+      language: data?.language_code || 'por',
+      probability: data?.language_probability ?? null,
+    };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function synthesizeSpeechMp3(text, opts = {}) {
+  if (hasElevenLabsConfigured()) {
+    try {
+      const mp3 = await synthesizeElevenLabsMp3(text, opts);
+      if (mp3.length > 0) return { mp3, provider: 'elevenlabs', fallbackUsed: false };
+    } catch (err) {
+      console.warn('[tts] ElevenLabs falhou, usando fallback Edge TTS:', err?.message || err);
+      const mp3 = await synthesizeEdgeTtsMp3(text, opts);
+      return { mp3, provider: 'edge-tts', fallbackUsed: true, ttsError: String(err?.message || err).slice(0, 180) };
+    }
+  }
+  const mp3 = await synthesizeEdgeTtsMp3(text, opts);
+  return { mp3, provider: 'edge-tts', fallbackUsed: false };
 }
 
 async function synthesizeEdgeTtsMp3(text, { voice = 'pt-BR-FranciscaNeural', rate = '+10%' } = {}) {
@@ -661,8 +1200,109 @@ if (fsSync.existsSync(distDir)) {
 app.use(express.static(path.join(__dirname, 'public')));
 
 app.get('/api/livez', (_req, res) => {
-  res.json({ ok: true, port: PORT, guiaSections: GUIA_KNOWLEDGE.sections.length, workerWsUrl: WORKER_WS });
+  res.json({
+    ok: true,
+    port: PORT,
+    guiaSections: GUIA_KNOWLEDGE.sections.length,
+    workerWsUrl: WORKER_WS,
+    sttProvider: hasElevenLabsSttConfigured() ? 'elevenlabs-scribe-v2' : 'browser',
+  });
 });
+
+let logDirReady = false;
+function getBrDateString(date = new Date()) {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Sao_Paulo',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(date);
+  const map = Object.fromEntries(parts.map((p) => [p.type, p.value]));
+  return `${map.year}-${map.month}-${map.day}`;
+}
+
+function getBrTimestampString(date = new Date()) {
+  return date.toLocaleString('sv-SE', { timeZone: 'America/Sao_Paulo' }).replace(' ', 'T') + '-03:00';
+}
+
+function appendInteractionLog(record) {
+  const now = new Date();
+  const dateBr = getBrDateString(now);
+  const payload = {
+    ts: now.toISOString(),
+    tsBr: getBrTimestampString(now),
+    dateBr,
+    ...record,
+  };
+  const line = `${JSON.stringify(payload)}\n`;
+  const filePath = path.join(LOG_DIR, `interactions-${dateBr}.jsonl`);
+  void (async () => {
+    try {
+      if (!logDirReady) {
+        await fs.mkdir(LOG_DIR, { recursive: true });
+        logDirReady = true;
+      }
+      await fs.appendFile(filePath, line, 'utf8');
+    } catch (err) {
+      console.warn('[interaction-log] write failed:', err?.message || err);
+    }
+  })();
+}
+
+function requireLogsToken(req, res, next) {
+  if (!LOGS_ADMIN_TOKEN) {
+    res.status(403).json({
+      ok: false,
+      error:
+        'Download HTTP desativado (SIBEM_LOGS_TOKEN não configurado). Baixe via "modal volume get sibem-interaction-logs" ou configure SIBEM_LOGS_TOKEN no secret.',
+    });
+    return;
+  }
+  const provided = String(req.query.token || req.headers['x-logs-token'] || '').trim();
+  const a = Buffer.from(provided);
+  const b = Buffer.from(LOGS_ADMIN_TOKEN);
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+    res.status(401).json({ ok: false, error: 'Token inválido.' });
+    return;
+  }
+  next();
+}
+
+function csvEscape(value) {
+  const s = value == null ? '' : String(value);
+  if (/[",\r\n]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
+  return s;
+}
+
+async function listLogFiles() {
+  try {
+    const names = await fs.readdir(LOG_DIR);
+    return names
+      .filter((n) => /^interactions-\d{4}-\d{2}-\d{2}\.jsonl$/.test(n))
+      .sort();
+  } catch {
+    return [];
+  }
+}
+
+async function readJsonlRecords(filePath) {
+  try {
+    const raw = await fs.readFile(filePath, 'utf8');
+    const out = [];
+    for (const line of raw.split('\n')) {
+      const trimmed = line.trim();
+      if (!trimmed) continue;
+      try {
+        out.push(JSON.parse(trimmed));
+      } catch {
+        // skip malformed line
+      }
+    }
+    return out;
+  } catch {
+    return [];
+  }
+}
 
 app.get('/api/health', async (_req, res) => {
   const worker = await fetchWorkerHealth();
@@ -670,9 +1310,249 @@ app.get('/api/health', async (_req, res) => {
     ok: true,
     port: PORT,
     worker,
+    llmProvider: hasAnthropicConfigured() ? 'anthropic' : 'nebius',
+    llmModel: hasAnthropicConfigured() ? ANTHROPIC_MODEL : FAST_LLM_MODEL,
+    ttsProvider: hasElevenLabsConfigured() ? 'elevenlabs' : 'edge-tts',
+    elevenLabsModel: hasElevenLabsConfigured() ? ELEVENLABS_MODEL_ID : null,
+    sttProvider: hasElevenLabsSttConfigured() ? 'elevenlabs-scribe-v2' : 'browser',
+    loggingEnabled: true,
     guiaIndexed: GUIA_KNOWLEDGE.sections.length > 0,
     guiaSections: GUIA_KNOWLEDGE.sections.length,
+    quizQuestions: QUIZ_BANK.length,
   });
+});
+
+app.post('/api/stt', async (req, res) => {
+  const startedAt = Date.now();
+  const { audioBase64 = '', mimeType = 'audio/webm', sessionId = '' } = req.body || {};
+  if (!hasElevenLabsSttConfigured()) {
+    res.status(503).json({ ok: false, error: 'ElevenLabs STT not configured' });
+    return;
+  }
+  const cleanB64 = String(audioBase64 || '').trim();
+  if (!cleanB64) {
+    res.status(400).json({ ok: false, error: 'audioBase64 required' });
+    return;
+  }
+  try {
+    const buf = Buffer.from(cleanB64, 'base64');
+    if (buf.length < 400) {
+      res.json({ ok: true, text: '', tookMs: Date.now() - startedAt, provider: 'elevenlabs-scribe-v2' });
+      return;
+    }
+    const result = await transcribeWithElevenLabsScribe(buf, String(mimeType || 'audio/webm'));
+    const filtered = filterPhantomSttTranscript(result.text, buf.length);
+    const finalText = filtered.text;
+    const tookMs = Date.now() - startedAt;
+    appendInteractionLog({
+      kind: 'client_event',
+      level: 'info',
+      sessionId: String(sessionId || '').slice(0, 64),
+      event: filtered.reason ? `stt_scribe_filtered_${filtered.reason}` : 'stt_scribe_ok',
+      detail: { tookMs, bytes: buf.length, textLen: finalText.length, preview: result.text.slice(0, 120) },
+    });
+    res.json({ ok: true, text: finalText, tookMs, provider: 'elevenlabs-scribe-v2' });
+  } catch (err) {
+    console.warn('[api/stt]', err?.message || err);
+    appendInteractionLog({
+      kind: 'client_event',
+      level: 'error',
+      sessionId: String(sessionId || '').slice(0, 64),
+      event: 'stt_scribe_error',
+      detail: { message: String(err?.message || err).slice(0, 200) },
+    });
+    res.status(502).json({ ok: false, error: err?.message || String(err) });
+  }
+});
+
+app.post('/api/client-log', (req, res) => {
+  const { sessionId = '', event = '', level = 'info', detail = {} } = req.body || {};
+  const cleanEvent = String(event || '').trim().slice(0, 64);
+  if (!cleanEvent) {
+    res.status(400).json({ ok: false, error: 'event required' });
+    return;
+  }
+  let safeDetail = {};
+  if (detail && typeof detail === 'object') {
+    try {
+      const serialized = JSON.stringify(detail);
+      safeDetail = serialized.length <= 1500 ? detail : { truncated: serialized.slice(0, 1500) };
+    } catch {
+      safeDetail = {};
+    }
+  }
+  appendInteractionLog({
+    kind: 'client_event',
+    level: ['info', 'warn', 'error'].includes(level) ? level : 'info',
+    sessionId: String(sessionId || '').slice(0, 64),
+    event: cleanEvent,
+    detail: safeDetail,
+  });
+  res.json({ ok: true });
+});
+
+app.get('/api/admin/logs/summary', requireLogsToken, async (req, res) => {
+  const files = await listLogFiles();
+  const reqDate = String(req.query.date || '').trim();
+  const targetFiles = reqDate ? files.filter((f) => f.includes(reqDate)) : files;
+
+  let turns = 0;
+  let chats = 0;
+  let errors = 0;
+  let aborted = 0;
+  let clientEvents = 0;
+  let clientErrors = 0;
+  let webSearches = 0;
+  const audienceCounts = { adult: 0, child: 0 };
+  const modeCounts = {};
+  const guiaTopicCounts = {};
+  const ttftVals = [];
+  const firstAudioVals = [];
+  const totalVals = [];
+  const recentErrors = [];
+
+  for (const file of targetFiles) {
+    const records = await readJsonlRecords(path.join(LOG_DIR, file));
+    for (const r of records) {
+      if (r.kind === 'client_event') {
+        clientEvents += 1;
+        if (r.level === 'error') {
+          clientErrors += 1;
+          recentErrors.push({ tsBr: r.tsBr, kind: 'client', event: r.event, detail: r.detail });
+        }
+        continue;
+      }
+      turns += 1;
+      modeCounts[r.mode || 'unknown'] = (modeCounts[r.mode || 'unknown'] || 0) + 1;
+      if (r.mode === 'chat') chats += 1;
+      if (r.audience === 'child') audienceCounts.child += 1;
+      else audienceCounts.adult += 1;
+      if (r.webSearchUsed) webSearches += 1;
+      if (r.status === 'error') {
+        errors += 1;
+        recentErrors.push({
+          tsBr: r.tsBr,
+          kind: 'turn',
+          mode: r.mode,
+          userMessage: r.userMessage,
+          errorMessage: r.errorMessage,
+        });
+      } else if (r.status === 'aborted') {
+        aborted += 1;
+      }
+      if (typeof r.ttftMs === 'number') ttftVals.push(r.ttftMs);
+      if (typeof r.firstAudioMs === 'number') firstAudioVals.push(r.firstAudioMs);
+      if (typeof r.totalMs === 'number') totalVals.push(r.totalMs);
+      for (const ref of r.guiaRefs || []) {
+        const key = ref.title || ref.id || 'outro';
+        guiaTopicCounts[key] = (guiaTopicCounts[key] || 0) + 1;
+      }
+    }
+  }
+
+  const avg = (arr) => (arr.length ? Math.round(arr.reduce((a, b) => a + b, 0) / arr.length) : null);
+  const topTopics = Object.entries(guiaTopicCounts)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 12)
+    .map(([topic, count]) => ({ topic, count }));
+
+  res.json({
+    ok: true,
+    availableDates: files.map((f) => f.slice('interactions-'.length, -'.jsonl'.length)),
+    turns,
+    chats,
+    errors,
+    aborted,
+    errorRatePct: turns ? Number(((errors / turns) * 100).toFixed(2)) : 0,
+    clientEvents,
+    clientErrors,
+    webSearches,
+    audienceCounts,
+    modeCounts,
+    avgLatencyMs: {
+      ttftMs: avg(ttftVals),
+      firstAudioMs: avg(firstAudioVals),
+      totalMs: avg(totalVals),
+    },
+    topTopics,
+    recentErrors: recentErrors.slice(-25),
+  });
+});
+
+app.get('/api/admin/logs', requireLogsToken, async (req, res) => {
+  const format = String(req.query.format || 'jsonl').toLowerCase();
+  const reqDate = String(req.query.date || '').trim();
+  const files = await listLogFiles();
+  const targetFiles = reqDate ? files.filter((f) => f.includes(reqDate)) : files;
+
+  if (format === 'csv') {
+    const header = [
+      'tsBr',
+      'kind',
+      'sessionId',
+      'mode',
+      'audience',
+      'gesture',
+      'status',
+      'userMessage',
+      'reply',
+      'guiaRefs',
+      'webSearchUsed',
+      'ttsProvider',
+      'ttftMs',
+      'firstAudioMs',
+      'totalMs',
+      'event',
+      'errorMessage',
+    ].join(',');
+    const rows = [header];
+    for (const file of targetFiles) {
+      const records = await readJsonlRecords(path.join(LOG_DIR, file));
+      for (const r of records) {
+        rows.push(
+          [
+            r.tsBr || r.ts,
+            r.kind || 'turn',
+            r.sessionId,
+            r.mode,
+            r.audience,
+            r.gesture,
+            r.status || r.level,
+            r.userMessage,
+            r.reply,
+            (r.guiaRefs || []).map((g) => `${g.id}(p.${g.pages})`).join('; '),
+            r.webSearchUsed ?? '',
+            r.ttsProvider,
+            r.ttftMs ?? '',
+            r.firstAudioMs ?? '',
+            r.totalMs ?? '',
+            r.event || '',
+            r.errorMessage || (r.detail ? JSON.stringify(r.detail) : ''),
+          ]
+            .map(csvEscape)
+            .join(','),
+        );
+      }
+    }
+    const suffix = reqDate || 'all';
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="sibem-logs-${suffix}.csv"`);
+    res.send(`\uFEFF${rows.join('\n')}\n`);
+    return;
+  }
+
+  const chunks = [];
+  for (const file of targetFiles) {
+    try {
+      chunks.push(await fs.readFile(path.join(LOG_DIR, file), 'utf8'));
+    } catch {
+      // ignore missing file
+    }
+  }
+  const suffix = reqDate || 'all';
+  res.setHeader('Content-Type', 'application/x-ndjson; charset=utf-8');
+  res.setHeader('Content-Disposition', `attachment; filename="sibem-logs-${suffix}.jsonl"`);
+  res.send(chunks.join(''));
 });
 
 app.get('/api/knowledge/search', (req, res) => {
@@ -770,7 +1650,7 @@ app.post('/api/audience', async (req, res) => {
     }
     const resp = await openai.chat.completions.create({
       model: VISION_LLM_MODEL,
-      max_tokens: 28,
+      max_tokens: 150,
       temperature: 0,
       messages: [
         {
@@ -778,7 +1658,10 @@ app.post('/api/audience', async (req, res) => {
           content: [
             {
               type: 'text',
-              text: 'Analyze the person in front of the webcam. Reply ONLY with compact JSON: {"audience":"child"|"adult"}. Classify as "child" only if the person clearly appears to be a child or young minor under ~14 years old; otherwise "adult".',
+              text:
+                'Analyze the webcam photo focusing on the MAIN FOREGROUND person closest to the camera. ' +
+                'Reply ONLY with compact JSON: {"audience":"child"|"adult","gender":"female"|"male"|"unknown","peopleCount":1,"clothing":"short PT-BR description of visible clothes/glasses/accessories","environment":"short PT-BR description of background","sceneSummary":"1 short objective PT-BR sentence describing who is in foreground (age group, clothes, accessories) and the environment"}. ' +
+                'Classify "audience" as "child" ONLY if the main foreground person clearly appears under ~14 years old; if an adult is in front, classify "adult".',
             },
             { type: 'image_url', image_url: { url: `data:image/jpeg;base64,${imageBase64}` } },
           ],
@@ -787,11 +1670,16 @@ app.post('/api/audience', async (req, res) => {
     });
     const raw = String(resp.choices?.[0]?.message?.content || '');
     const match = raw.match(/\{[\s\S]*\}/);
-    const parsed = match ? JSON.parse(match[0]) : { audience: /child/i.test(raw) ? 'child' : 'adult' };
+    const parsed = match ? JSON.parse(match[0]) : { audience: /child/i.test(raw) ? 'child' : 'adult', gender: 'unknown' };
     const audience = parsed.audience === 'child' ? 'child' : 'adult';
-    res.json({ ok: true, audience });
+    const gender = parsed.gender === 'female' ? 'female' : parsed.gender === 'male' ? 'male' : 'unknown';
+    const peopleCount = Number.isFinite(Number(parsed.peopleCount)) ? Number(parsed.peopleCount) : 1;
+    const clothing = String(parsed.clothing || '').trim().slice(0, 120);
+    const environment = String(parsed.environment || '').trim().slice(0, 120);
+    const sceneSummary = String(parsed.sceneSummary || '').trim().slice(0, 260);
+    res.json({ ok: true, audience, gender, peopleCount, clothing, environment, sceneSummary });
   } catch (err) {
-    res.status(200).json({ ok: false, audience: 'adult', error: err.message });
+    res.status(200).json({ ok: false, audience: 'adult', gender: 'unknown', sceneSummary: '', error: err.message });
   }
 });
 
@@ -864,23 +1752,144 @@ app.post('/api/interrupt', async (req, res) => {
 });
 
 function takeNextSpeakableChunk(buffer, { isFirstChunk = false } = {}) {
-  const sentenceMatch = buffer.match(/^([\s\S]{16,}?[.!?]+)(?:\s+|$)/);
+  const minSentenceChars = isFirstChunk ? 10 : 20;
+  // Wait for complete sentences (.!?) so ElevenLabs keeps internal commas intact and renders natural pauses!
+  const sentenceRe = new RegExp(`^([\\s\\S]{${minSentenceChars},}?[.!?]+)(?:\\s+|$)`);
+  const sentenceMatch = buffer.match(sentenceRe);
   if (sentenceMatch) {
     return {
       chunk: sentenceMatch[1].trim(),
       rest: buffer.slice(sentenceMatch[0].length),
     };
   }
-  if (isFirstChunk) {
-    const clauseMatch = buffer.match(/^([\s\S]{24,}?[,;:])(?:\s+|$)/);
-    if (clauseMatch) {
+  // Only split on a comma/semicolon as a safety valve for very long run-on sentences (>140 chars)
+  if (buffer.length > 140) {
+    const longClauseMatch = buffer.match(/^([\s\S]{90,145}?[,;:])(?:\s+|$)/);
+    if (longClauseMatch) {
       return {
-        chunk: clauseMatch[1].trim(),
-        rest: buffer.slice(clauseMatch[0].length),
+        chunk: longClauseMatch[1].trim(),
+        rest: buffer.slice(longClauseMatch[0].length),
       };
     }
   }
   return null;
+}
+
+function buildAnthropicPayload(allMessages, { model, maxTokens, temperature, imageBase64 = '' }) {
+  const systemBlocks = [];
+  const rawTurns = [];
+  for (const m of allMessages) {
+    const text = String(m?.content || '').trim();
+    if (!text) continue;
+    if (m.role === 'system') {
+      systemBlocks.push({ text, cacheable: Boolean(m.cacheable) });
+    } else if (m.role === 'user' || m.role === 'assistant') {
+      rawTurns.push({ role: m.role, content: text });
+    }
+  }
+
+  // Anthropic Messages API requires alternating user/assistant turns starting with 'user'
+  const turns = [];
+  for (const t of rawTurns) {
+    if (turns.length === 0 && t.role !== 'user') continue;
+    if (turns.length > 0 && turns[turns.length - 1].role === t.role) {
+      turns[turns.length - 1].content += `\n${t.content}`;
+    } else {
+      turns.push({ role: t.role, content: t.content });
+    }
+  }
+  if (turns.length === 0) {
+    turns.push({ role: 'user', content: 'Olá!' });
+  }
+
+  // Attach fresh live webcam snapshot natively to the latest user turn when requested
+  if (imageBase64 && turns.length > 0 && turns[turns.length - 1].role === 'user') {
+    const lastText = String(turns[turns.length - 1].content || '');
+    turns[turns.length - 1] = {
+      role: 'user',
+      content: [
+        {
+          type: 'image',
+          source: {
+            type: 'base64',
+            media_type: 'image/jpeg',
+            data: imageBase64,
+          },
+        },
+        { type: 'text', text: lastText },
+      ],
+    };
+  }
+
+  // Enable ephemeral prompt caching on static base system blocks (persona + full 23ª SNCT schedule)
+  const system = systemBlocks.map((blk, idx) =>
+    blk.cacheable || idx === 0
+      ? { type: 'text', text: blk.text, cache_control: { type: 'ephemeral' } }
+      : { type: 'text', text: blk.text },
+  );
+
+  const payload = {
+    model,
+    max_tokens: maxTokens,
+    stream: true,
+    system,
+    messages: turns,
+  };
+  // Claude 5.x models reject temperature and think by default unless thinking.type = 'between_tools'
+  if (/-(?:5|6)-/.test(String(model || ''))) {
+    payload.thinking = { type: 'between_tools' };
+  } else if (typeof temperature === 'number') {
+    payload.temperature = temperature;
+  }
+  return payload;
+}
+
+async function* streamAnthropicTokens(
+  allMessages,
+  { model = ANTHROPIC_MODEL, maxTokens = 420, temperature = 0.5, imageBase64 = '', signal } = {},
+) {
+  const payload = buildAnthropicPayload(allMessages, { model, maxTokens, temperature, imageBase64 });
+  const res = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: {
+      'x-api-key': ANTHROPIC_API_KEY,
+      'anthropic-version': '2026-10-21',
+      'content-type': 'application/json',
+    },
+    body: JSON.stringify(payload),
+    signal,
+  });
+  if (!res.ok || !res.body) {
+    const errTxt = await res.text().catch(() => '');
+    throw new Error(`Anthropic HTTP ${res.status}: ${errTxt.slice(0, 220)}`);
+  }
+
+  const reader = res.body.getReader();
+  const dec = new TextDecoder();
+  let buf = '';
+  while (true) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buf += dec.decode(value, { stream: true });
+    const lines = buf.split('\n');
+    buf = lines.pop() || '';
+    for (const line of lines) {
+      if (!line.startsWith('data:')) continue;
+      const raw = line.slice(5).trim();
+      if (!raw || raw === '[DONE]') continue;
+      let parsed;
+      try {
+        parsed = JSON.parse(raw);
+      } catch {
+        continue;
+      }
+      if (parsed.type === 'content_block_delta' && parsed.delta?.type === 'text_delta' && parsed.delta?.text) {
+        yield { choices: [{ delta: { content: parsed.delta.text } }] };
+      } else if (parsed.type === 'error') {
+        throw new Error(parsed.error?.message || 'Anthropic stream error');
+      }
+    }
+  }
 }
 
 function detectHeadPolarityReaction(text, gesture = '') {
@@ -912,6 +1921,7 @@ app.get('/api/web-search', async (req, res) => {
 });
 
 app.post('/api/ask', async (req, res) => {
+  const startedAt = Date.now();
   const {
     userMessage,
     history = [],
@@ -920,12 +1930,22 @@ app.post('/api/ask', async (req, res) => {
     audience = 'adult',
     gesture = '',
     visitorName = '',
+    visitorGender = '',
     sessionId = '',
+    directWs = false,
+    quizAction = '',
+    quizAnswerKey = '',
+    cameraActive = false,
+    sceneSummary = '',
+    cameraSnapshotBase64 = '',
+    resetQuiz = false,
   } = req.body || {};
 
   res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
-  res.setHeader('Cache-Control', 'no-cache');
+  res.setHeader('Cache-Control', 'no-cache, no-transform');
   res.setHeader('Connection', 'keep-alive');
+  res.setHeader('X-Accel-Buffering', 'no');
+  res.socket?.setNoDelay?.(true);
   res.flushHeaders?.();
 
   const sendEvent = (event, data) => {
@@ -937,16 +1957,91 @@ app.post('/api/ask', async (req, res) => {
     if (!res.writableEnded) aborted = true;
   });
 
+  const turnLog = {
+    kind: 'turn',
+    sessionId: String(sessionId || '').slice(0, 64),
+    mode: String(mode || 'chat'),
+    audience: audience === 'child' ? 'child' : 'adult',
+    gesture: String(gesture || ''),
+    avatarId: String(avatarId || activeAvatarId),
+    hasVisitorName: Boolean(String(visitorName || '').trim()),
+    historyLen: Array.isArray(history) ? history.length : 0,
+    userMessage: String(userMessage || '').trim().slice(0, 1200),
+    reply: '',
+    guiaRefs: [],
+    webSearchUsed: false,
+    webTitles: [],
+    ttsProvider: hasElevenLabsConfigured() ? 'elevenlabs' : 'edge-tts',
+    ttsFallbackUsed: false,
+    ttsError: '',
+    llmModel: hasAnthropicConfigured() ? ANTHROPIC_MODEL : FAST_LLM_MODEL,
+    llmFallbackUsed: false,
+    queuedChunks: 0,
+    ttftMs: null,
+    firstAudioMs: null,
+    totalMs: null,
+    status: 'ok',
+    errorMessage: '',
+  };
+
   try {
+    const preIntents = mode === 'chat' ? detectConversationIntents(String(userMessage || ''), history) : { isStory: false, isQuiz: false };
     const preMatches =
       mode === 'chat' && userMessage ? retrieveGuiaSections(String(userMessage), history) : [];
     let webResults = [];
-    if (mode === 'chat' && shouldUseWebSearch(userMessage, preMatches)) {
+    if (mode === 'chat' && shouldUseWebSearch(userMessage, preMatches, { audience, ...preIntents })) {
       const searchOut = await searchWebSimple(String(userMessage)).catch(() => ({ results: [], tookMs: 0 }));
       webResults = searchOut.results || [];
+      turnLog.webSearchUsed = true;
+      turnLog.webTitles = webResults.slice(0, 4).map((w) => String(w.title || '').slice(0, 100));
     }
 
-    const { messages, refs, avatar } = buildSibemMessages({
+    if (resetQuiz && sessionId) {
+      const prevQuiz = sessionQuizState.get(String(sessionId).slice(0, 64));
+      if (prevQuiz) {
+        prevQuiz.active = false;
+        prevQuiz.currentQuestion = null;
+      }
+      sendEvent('quiz', { active: false, stars: 0, round: 0 });
+    }
+
+    const quizState =
+      mode === 'chat'
+        ? stepInteractiveQuiz(sessionId, {
+            userMessage: String(userMessage || ''),
+            history,
+            quizAction: String(quizAction || ''),
+            quizAnswerKey: String(quizAnswerKey || ''),
+          })
+        : null;
+
+    if (quizState && !quizState.voiceJudge) {
+      if (quizState.exited || quizState.closedForTopic) {
+        sendEvent('quiz', { active: false, stars: quizState.stars, round: quizState.round });
+      } else if (quizState.active && quizState.currentQuestion && !quizState.pausedForTopic) {
+        sendEvent('quiz', {
+          active: true,
+          questionId: quizState.currentQuestion.id,
+          category: quizState.currentQuestion.category,
+          question: quizState.currentQuestion.shortQuestion || quizState.currentQuestion.question,
+          options: quizState.currentQuestion.options || [],
+          stars: quizState.stars,
+          round: quizState.round,
+          lastResult: quizState.lastResult || null,
+        });
+      }
+    } else if (
+      !quizState &&
+      mode === 'chat' &&
+      audience !== 'child' &&
+      /\b(simula[çc][aã]o|simulador|meu projeto entra|minha empresa entra|quanto (?:posso |eu )?economiz|c[aá]lculo|calcular (?:o )?(?:benef[ií]cio|incentivo|economia)|eleg[ií]vel na lei do bem)\b/i.test(
+        String(userMessage || ''),
+      )
+    ) {
+      sendEvent('simulator', { active: true });
+    }
+
+    const { messages, refs, avatar, isStory, isQuiz } = buildSibemMessages({
       mode,
       userMessage,
       history,
@@ -955,81 +2050,208 @@ app.post('/api/ask', async (req, res) => {
       gesture,
       webResults,
       visitorName,
+      visitorGender,
+      sessionId,
+      quizState,
+      cameraActive: Boolean(cameraActive),
+      sceneSummary: String(sceneSummary || ''),
     });
+    turnLog.guiaRefs = refs.map((r) => ({ id: r.id, title: r.title, pages: r.pages }));
     if (refs.length > 0 || webResults.length > 0) {
       sendEvent('knowledge', { refs, webResults });
     }
 
-    const interruptPromise = sendToSession(sessionId, { type: 'interrupt' })
-      ? Promise.resolve()
-      : fetch(`${WORKER_HTTP}/interrupt`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ sessionId }),
-        }).catch(() => {});
+    // Only route through Node's local WS map if the client is actually proxied through Node.
+    // Otherwise (directWs or standalone HTTP test), deliver audioBase64 + reactKind immediately
+    // over SSE so we NEVER trigger a slow HTTP round-trip / cold-start to the GPU worker.
+    const hasLocalNodeWs = !directWs && sendToSession(sessionId, { type: 'interrupt' });
 
-    const llmStream = await openai.chat.completions.create({
-      model: FAST_LLM_MODEL,
-      messages,
-      max_tokens: mode === 'gesture' ? 110 : 340,
-      temperature: mode === 'gesture' ? 0.55 : 0.35,
-      chat_template_kwargs: { enable_thinking: false },
-      stream: true,
-    });
+    const targetMaxTokens =
+      mode === 'gesture'
+        ? 120
+        : mode === 'greet' || mode === 'checkin'
+          ? 160
+          : isStory
+            ? 500
+            : isQuiz || quizState?.active
+              ? 360
+              : 440;
+    const targetTemp = mode === 'gesture' ? 0.5 : isStory || isQuiz || audience === 'child' ? 0.6 : 0.38;
+
+    const openNebiusStream = async (model, signal) =>
+      openai.chat.completions.create(
+        {
+          model,
+          messages: messages.map(({ role, content }) => ({ role, content })),
+          max_tokens: targetMaxTokens,
+          temperature: targetTemp,
+          chat_template_kwargs: { enable_thinking: false },
+          stream: true,
+        },
+        signal ? { signal } : undefined,
+      );
+
+    // Primary: Anthropic Claude Sonnet 4.6 -> Fallback 1: Anthropic Haiku 4.5 -> Fallback 2: Nebius
+    async function* streamLlmWithFallback() {
+      if (hasAnthropicConfigured()) {
+        const anthModels = [ANTHROPIC_MODEL];
+        if (ANTHROPIC_FALLBACK_MODEL && ANTHROPIC_FALLBACK_MODEL !== ANTHROPIC_MODEL) {
+          anthModels.push(ANTHROPIC_FALLBACK_MODEL);
+        }
+        for (let mIdx = 0; mIdx < anthModels.length; mIdx += 1) {
+          const curModel = anthModels[mIdx];
+          const anthCtrl = new AbortController();
+          const anthTimer = setTimeout(() => anthCtrl.abort(), LLM_TTFT_FALLBACK_MS);
+          let gotFirstToken = false;
+          try {
+            turnLog.llmModel = curModel;
+            if (mIdx > 0) turnLog.llmFallbackUsed = true;
+            for await (const part of streamAnthropicTokens(messages, {
+              model: curModel,
+              maxTokens: targetMaxTokens,
+              temperature: targetTemp,
+              imageBase64: String(cameraSnapshotBase64 || '').trim(),
+              signal: anthCtrl.signal,
+            })) {
+              if (aborted) return;
+              const token = part?.choices?.[0]?.delta?.content || '';
+              if (token && !gotFirstToken) {
+                gotFirstToken = true;
+                clearTimeout(anthTimer);
+              }
+              yield part;
+            }
+            clearTimeout(anthTimer);
+            if (gotFirstToken) return;
+          } catch (err) {
+            clearTimeout(anthTimer);
+            if (aborted || gotFirstToken) throw err;
+            console.warn(`[llm] Anthropic ${curModel} falhou/lento (${err?.message || err}), tentando próximo`);
+          }
+        }
+        turnLog.llmFallbackUsed = true;
+      }
+
+      const primaryCtrl = new AbortController();
+      const ttftTimer = setTimeout(() => primaryCtrl.abort(), LLM_TTFT_FALLBACK_MS);
+      let gotFirstToken = false;
+      try {
+        turnLog.llmModel = FAST_LLM_MODEL;
+        const primaryStream = await openNebiusStream(FAST_LLM_MODEL, primaryCtrl.signal);
+        for await (const part of primaryStream) {
+          if (aborted) return;
+          const token = part?.choices?.[0]?.delta?.content || '';
+          if (token && !gotFirstToken) {
+            gotFirstToken = true;
+            clearTimeout(ttftTimer);
+          }
+          yield part;
+        }
+        clearTimeout(ttftTimer);
+        if (gotFirstToken) return;
+      } catch (err) {
+        clearTimeout(ttftTimer);
+        if (aborted || gotFirstToken) throw err;
+        console.warn(
+          `[llm] ${FAST_LLM_MODEL} lento/falhou antes do 1º token (${err?.message || err}), usando ${FALLBACK_LLM_MODEL}`,
+        );
+      }
+
+      turnLog.llmModel = FALLBACK_LLM_MODEL;
+      turnLog.llmFallbackUsed = true;
+      const fallbackStream = await openNebiusStream(FALLBACK_LLM_MODEL);
+      for await (const part of fallbackStream) {
+        if (aborted) return;
+        yield part;
+      }
+    }
+
+    const llmStream = streamLlmWithFallback();
 
     let fullText = '';
     let pendingSpeak = '';
+    let prevSpokenChunk = '';
+    let quizVoiceReaction = '';
     let queuedChunks = 0;
-    let speakChain = interruptPromise;
+    let speakChain = Promise.resolve();
     let firstSpokenSent = false;
     let polarityReacted = false;
 
-    const triggerHeadPolarityIfDetected = (sampleText) => {
-      if (polarityReacted) return;
-      const reactKind = detectHeadPolarityReaction(sampleText, mode === 'gesture' ? gesture : '');
+    const resolveHeadPolarityReaction = (sampleText) => {
+      if (polarityReacted) return '';
+      let reactKind =
+        quizVoiceReaction ||
+        (quizState?.lastResult?.wasCorrect ? 'thumbs_up' : '') ||
+        detectHeadPolarityReaction(sampleText, mode === 'gesture' ? gesture : '');
+      if (!reactKind && mode === 'greet') reactKind = 'wave';
+      if (!reactKind && mode === 'checkin') reactKind = 'welcome';
       if (reactKind) {
         polarityReacted = true;
-        if (!sendToSession(sessionId, { type: 'reaction', kind: reactKind, strength: 1.0, duration: 2.0 })) {
-          void fetch(`${WORKER_HTTP}/reaction`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ sessionId, kind: reactKind, strength: 1.0, duration: 2.0 }),
-          }).catch(() => {});
+        if (hasLocalNodeWs) {
+          sendToSession(sessionId, { type: 'reaction', kind: reactKind, strength: 1.0, duration: 2.2 });
         }
       }
+      return reactKind || '';
+    };
+
+    const inferSpeechEmotion = (sampleText) => {
+      const txt = String(sampleText || '');
+      if (audience === 'child') {
+        return /[!?]|uau|incr[ií]vel|rob[oô]|foguete|ci[eê]ncia|super/i.test(txt) ? 'excited' : 'happy';
+      }
+      if (mode === 'greet') return 'happy';
+      if (mode === 'gesture') {
+        return ['wave', 'victory', 'thumbs_up'].includes(gesture) ? 'excited' : 'happy';
+      }
+      if (/glos|reprov|indefer|multa|aten[çc][ãa]o|cuidado|obrigat[óo]ri|prazo final/i.test(txt)) {
+        return 'serious';
+      }
+      if (/[!]|incr[ií]vel|parab[eé]ns|[óo]tim|excelent|maravilh|bem-vind|alegria/i.test(txt)) {
+        return 'happy';
+      }
+      return 'warm';
     };
 
     const enqueueSpeechChunk = (chunkText) => {
       const cleaned = sanitizeTextForEdgeTts(chunkText);
       if (!cleaned) return;
       queuedChunks += 1;
-      const ttsPromise = synthesizeEdgeTtsMp3(cleaned, { voice: avatar.voice, rate: avatar.rate });
+      turnLog.queuedChunks = queuedChunks;
+      const emo = inferSpeechEmotion(cleaned);
+      const previousText = prevSpokenChunk;
+      prevSpokenChunk = cleaned;
+      const ttsPromise = synthesizeSpeechMp3(cleaned, {
+        voice: avatar.voice,
+        rate: avatar.rate,
+        emo,
+        audience,
+        previousText,
+      });
       speakChain = speakChain.then(async () => {
         if (aborted) return;
-        const mp3 = await ttsPromise;
+        const ttsOut = await ttsPromise;
+        const mp3 = ttsOut.mp3;
+        turnLog.ttsProvider = ttsOut.provider;
+        if (ttsOut.fallbackUsed) {
+          turnLog.ttsFallbackUsed = true;
+          if (ttsOut.ttsError && !turnLog.ttsError) turnLog.ttsError = ttsOut.ttsError;
+        }
         if (!mp3.length || aborted) return;
         const audioBase64 = mp3.toString('base64');
         let speakInfo;
-        if (sendToSession(sessionId, { type: 'speak', audioBase64 })) {
-          speakInfo = { ok: true, routed: true, via: 'ws', sessionId };
+        if (hasLocalNodeWs && sendToSession(sessionId, { type: 'speak', audioBase64, emo })) {
+          speakInfo = { ok: true, routed: true, via: 'ws', sessionId, emo };
         } else {
-          const speakRes = await fetch(`${WORKER_HTTP}/speak`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ audioBase64, sessionId }),
-          });
-          if (!speakRes.ok) {
-            const errTxt = await speakRes.text();
-            throw new Error(`Worker /speak error: ${errTxt}`);
-          }
-          speakInfo = await speakRes.json();
-          if (speakInfo.routed === false) {
-            speakInfo = { ...speakInfo, audioBase64 };
-          }
+          // Fast zero-hop path: send MP3 directly in SSE so browser pushes over its open GPU WS!
+          speakInfo = { ok: true, routed: false, via: 'sse', sessionId, emo, audioBase64 };
         }
         if (!firstSpokenSent) {
           firstSpokenSent = true;
-          triggerHeadPolarityIfDetected(fullText || cleaned);
+          if (turnLog.firstAudioMs === null) turnLog.firstAudioMs = Date.now() - startedAt;
+          const reactKind = resolveHeadPolarityReaction(fullText || cleaned);
+          if (reactKind && !hasLocalNodeWs) {
+            speakInfo = { ...speakInfo, reactKind };
+          }
           sendEvent('spoken', speakInfo);
         } else {
           sendEvent('spoken_chunk', speakInfo);
@@ -1037,23 +2259,128 @@ app.post('/api/ask', async (req, res) => {
       });
     };
 
-    for await (const part of llmStream) {
-      if (aborted) break;
-      const token = part?.choices?.[0]?.delta?.content || '';
-      if (!token) continue;
-      fullText += token;
-      pendingSpeak += token;
-      sendEvent('delta', { token, fullText });
+    let awaitingQuizTag = Boolean(quizState?.voiceJudge);
+    let tagBuffer = '';
 
+    const applyVoiceQuizDecision = (tag) => {
+      if (!quizState?.voiceJudge || !quizState.sessionState) return;
+      const st = quizState.sessionState;
+      const prevQ = quizState.currentQuestion;
+      const nextQ = quizState.candidateNextQuestion;
+      if (tag === 'EXIT') {
+        if (nextQ) st.usedIds.delete(nextQ.id);
+        st.active = false;
+        st.currentQuestion = null;
+        sendEvent('quiz', { active: false, stars: st.stars, round: st.round });
+        return;
+      }
+      if (tag === 'RETRY') {
+        if (nextQ) st.usedIds.delete(nextQ.id);
+        sendEvent('quiz', {
+          active: true,
+          questionId: prevQ.id,
+          category: prevQ.category,
+          question: prevQ.shortQuestion || prevQ.question,
+          options: prevQ.options || [],
+          stars: st.stars,
+          round: st.round,
+          lastResult: null,
+        });
+        return;
+      }
+      // CORRECT, WRONG, or SKIP -> advance popup cleanly to nextQ!
+      let lastResult = null;
+      if (tag === 'CORRECT' || tag === 'WRONG') {
+        const wasCorrect = tag === 'CORRECT';
+        if (wasCorrect) {
+          st.stars += 1;
+          quizVoiceReaction = 'thumbs_up';
+        }
+        const correctOpt = (prevQ.options || []).find((o) => o.key === prevQ.correctKey);
+        lastResult = {
+          questionId: prevQ.id,
+          wasCorrect,
+          correctKey: prevQ.correctKey,
+          correctLabel: correctOpt ? `${correctOpt.key}: ${correctOpt.label}` : prevQ.answer,
+          funFact: prevQ.funFact,
+        };
+      }
+      if (nextQ) {
+        st.currentQuestion = nextQ;
+        st.round += 1;
+        sendEvent('quiz', {
+          active: true,
+          questionId: nextQ.id,
+          category: nextQ.category,
+          question: nextQ.shortQuestion || nextQ.question,
+          options: nextQ.options || [],
+          stars: st.stars,
+          round: st.round,
+          lastResult,
+        });
+      }
+    };
+
+    const emitVisibleToken = (tok) => {
+      if (!tok) return;
+      fullText += tok;
+      pendingSpeak += tok;
+      sendEvent('delta', { token: tok, fullText });
       while (true) {
         const next = takeNextSpeakableChunk(pendingSpeak, { isFirstChunk: queuedChunks === 0 });
         if (!next) break;
         pendingSpeak = next.rest;
         enqueueSpeechChunk(next.chunk);
       }
+    };
+
+    for await (const part of llmStream) {
+      if (aborted) break;
+      const token = part?.choices?.[0]?.delta?.content || '';
+      if (!token) continue;
+      if (turnLog.ttftMs === null) turnLog.ttftMs = Date.now() - startedAt;
+
+      if (awaitingQuizTag) {
+        tagBuffer += token;
+        const tagMatch = tagBuffer.match(/^\s*\[QUIZ:(CORRECT|WRONG|SKIP|RETRY|EXIT)\]\s*/i);
+        if (tagMatch) {
+          awaitingQuizTag = false;
+          applyVoiceQuizDecision(tagMatch[1].toUpperCase());
+          const remainder = tagBuffer.slice(tagMatch[0].length);
+          tagBuffer = '';
+          emitVisibleToken(remainder);
+          continue;
+        }
+        // If model skipped the leading [QUIZ:...] tag, infer outcome from its opening text so the popup NEVER freezes!
+        if ((tagBuffer.trimStart().length > 0 && !tagBuffer.trimStart().startsWith('[')) || tagBuffer.length >= 24) {
+          awaitingQuizTag = false;
+          const headNorm = normalizePtText(tagBuffer);
+          const inferred =
+            /\b(acertou|ponto pra|mandou bem|exatamente|correto|certa|isso mesmo|na mosca|ganhou uma estrela)\b/.test(headNorm)
+              ? 'CORRECT'
+              : /\b(quase|errou|nao foi dessa|a certa e|resposta certa|na verdade)\b/.test(headNorm)
+                ? 'WRONG'
+                : 'RETRY';
+          applyVoiceQuizDecision(inferred);
+          const remainder = tagBuffer;
+          tagBuffer = '';
+          emitVisibleToken(remainder);
+        }
+        continue;
+      }
+
+      emitVisibleToken(token);
+    }
+    if (awaitingQuizTag && tagBuffer) {
+      awaitingQuizTag = false;
+      applyVoiceQuizDecision('RETRY');
+      emitVisibleToken(tagBuffer);
+      tagBuffer = '';
     }
 
     if (aborted) {
+      turnLog.status = 'aborted';
+      turnLog.reply = fullText.trim();
       res.end();
       return;
     }
@@ -1061,6 +2388,7 @@ app.post('/api/ask', async (req, res) => {
     const finalReply =
       fullText.trim() ||
       'Desculpe, não consegui formular uma resposta agora. Pode repetir sua dúvida sobre a Lei do Bem?';
+    turnLog.reply = finalReply;
     sendEvent('reply', { text: finalReply });
 
     const tail = pendingSpeak.trim();
@@ -1074,8 +2402,12 @@ app.post('/api/ask', async (req, res) => {
     sendEvent('done', { text: finalReply });
   } catch (err) {
     console.error('[api/ask]', err);
+    turnLog.status = 'error';
+    turnLog.errorMessage = String(err?.message || err).slice(0, 500);
     sendEvent('error', { error: err.message || String(err) });
   } finally {
+    turnLog.totalMs = Date.now() - startedAt;
+    appendInteractionLog(turnLog);
     res.end();
   }
 });

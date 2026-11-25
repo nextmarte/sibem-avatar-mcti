@@ -1,0 +1,965 @@
+[
+  {
+    "id": "esp_vacuo",
+    "category": "Espaço e Foguetes",
+    "question": "No espaço não tem ar. Como um foguete acelera lá fora? A, batendo asas invisíveis; B, empurrando gases quentes para trás; ou C, pegando vento do Sol?",
+    "answer": "B, empurrando gases quentes para trás",
+    "funFact": "É a terceira lei de Newton: o motor joga gás para trás em alta velocidade e o foguete reage indo para frente.",
+    "shortQuestion": "No espaço não tem ar. Como um foguete acelera lá fora?",
+    "options": [
+      {
+        "key": "A",
+        "label": "batendo asas invisíveis"
+      },
+      {
+        "key": "B",
+        "label": "empurrando gases quentes para trás"
+      },
+      {
+        "key": "C",
+        "label": "pegando vento do Sol"
+      }
+    ],
+    "correctKey": "B"
+  },
+  {
+    "id": "esp_som",
+    "category": "Espaço e Foguetes",
+    "question": "Verdadeiro ou falso: se um foguete explodir no espaço sideral, um astronauta por perto ouve um estrondo gigante?",
+    "answer": "Falso",
+    "funFact": "O som precisa de ar ou matéria para viajar, então o vácuo do espaço é totalmente silencioso.",
+    "shortQuestion": "Se um foguete explodir no espaço sideral, um astronauta por perto ouve um estrondo gigante?",
+    "options": [
+      {
+        "key": "V",
+        "label": "Verdadeiro"
+      },
+      {
+        "key": "F",
+        "label": "Falso"
+      }
+    ],
+    "correctKey": "F"
+  },
+  {
+    "id": "esp_netuno",
+    "category": "Espaço e Foguetes",
+    "question": "Qual planeta do sistema solar tem ventos mais rápidos que a velocidade do som? A, Marte; B, Netuno; ou C, Vênus?",
+    "answer": "B, Netuno",
+    "funFact": "Em Netuno os ventos passam de dois mil quilômetros por hora.",
+    "shortQuestion": "Qual planeta do sistema solar tem ventos mais rápidos que a velocidade do som?",
+    "options": [
+      {
+        "key": "A",
+        "label": "Marte"
+      },
+      {
+        "key": "B",
+        "label": "Netuno"
+      },
+      {
+        "key": "C",
+        "label": "Vênus"
+      }
+    ],
+    "correctKey": "B"
+  },
+  {
+    "id": "esp_venus_dia",
+    "category": "Espaço e Foguetes",
+    "question": "Verdadeiro ou falso: em Vênus, um único dia dura mais tempo do que um ano inteiro?",
+    "answer": "Verdadeiro",
+    "funFact": "Vênus gira em torno de si mesmo tão devagar que termina uma volta ao redor do Sol antes de completar um dia.",
+    "shortQuestion": "Em Vênus, um único dia dura mais tempo do que um ano inteiro?",
+    "options": [
+      {
+        "key": "V",
+        "label": "Verdadeiro"
+      },
+      {
+        "key": "F",
+        "label": "Falso"
+      }
+    ],
+    "correctKey": "V"
+  },
+  {
+    "id": "esp_marte_robo",
+    "category": "Espaço e Foguetes",
+    "question": "Qual planeta é habitado apenas por robôs enviados pela humanidade até hoje? A, Júpiter; B, Mercúrio; ou C, Marte?",
+    "answer": "C, Marte",
+    "funFact": "Vários robôs sobre rodas, como o Curiosity e o Perseverance, já exploraram o solo vermelho de Marte.",
+    "shortQuestion": "Qual planeta é habitado apenas por robôs enviados pela humanidade até hoje?",
+    "options": [
+      {
+        "key": "A",
+        "label": "Júpiter"
+      },
+      {
+        "key": "B",
+        "label": "Mercúrio"
+      },
+      {
+        "key": "C",
+        "label": "Marte"
+      }
+    ],
+    "correctKey": "C"
+  },
+  {
+    "id": "esp_saturno_agua",
+    "category": "Espaço e Foguetes",
+    "question": "Verdadeiro ou falso: se existisse uma piscina gigante o bastante, o planeta Saturno boiaria na água?",
+    "answer": "Verdadeiro",
+    "funFact": "Saturno é feito quase todo de gases leves e tem densidade média menor que a da água.",
+    "shortQuestion": "Se existisse uma piscina gigante o bastante, o planeta Saturno boiaria na água?",
+    "options": [
+      {
+        "key": "V",
+        "label": "Verdadeiro"
+      },
+      {
+        "key": "F",
+        "label": "Falso"
+      }
+    ],
+    "correctKey": "V"
+  },
+  {
+    "id": "esp_lua_pegadas",
+    "category": "Espaço e Foguetes",
+    "question": "Por que as pegadas dos astronautas na Lua continuam lá há mais de cinquenta anos? A, porque a poeira virou cimento; B, porque não existe vento nem chuva na Lua; ou C, porque a Lua é feita de ferro?",
+    "answer": "B, porque não existe vento nem chuva na Lua",
+    "funFact": "Sem atmosfera para soprar vento ou chover, uma pegada na Lua pode durar milhões de anos.",
+    "shortQuestion": "Por que as pegadas dos astronautas na Lua continuam lá há mais de cinquenta anos?",
+    "options": [
+      {
+        "key": "A",
+        "label": "porque a poeira virou cimento"
+      },
+      {
+        "key": "B",
+        "label": "porque não existe vento nem chuva na Lua"
+      },
+      {
+        "key": "C",
+        "label": "porque a Lua é feita de ferro"
+      }
+    ],
+    "correctKey": "B"
+  },
+  {
+    "id": "esp_marcos_pontes",
+    "category": "Espaço e Foguetes",
+    "question": "Quem foi o primeiro astronauta brasileiro a ir para o espaço? A, Marcos Pontes; B, Santos Dumont; ou C, Cesar Lattes?",
+    "answer": "A, Marcos Pontes",
+    "funFact": "Em 2006, Marcos Pontes passou oito dias na Estação Espacial Internacional fazendo experimentos científicos.",
+    "shortQuestion": "Quem foi o primeiro astronauta brasileiro a ir para o espaço?",
+    "options": [
+      {
+        "key": "A",
+        "label": "Marcos Pontes"
+      },
+      {
+        "key": "B",
+        "label": "Santos Dumont"
+      },
+      {
+        "key": "C",
+        "label": "Cesar Lattes"
+      }
+    ],
+    "correctKey": "A"
+  },
+  {
+    "id": "esp_sol_luz",
+    "category": "Espaço e Foguetes",
+    "question": "Quanto tempo a luz do Sol leva para chegar até a Terra? A, menos de um segundo; B, cerca de oito minutos; ou C, duas horas?",
+    "answer": "B, cerca de oito minutos",
+    "funFact": "Mesmo viajando a trezentos mil quilômetros por segundo, a luz precisa de oito minutos para vencer a distância do Sol até nós.",
+    "shortQuestion": "Quanto tempo a luz do Sol leva para chegar até a Terra?",
+    "options": [
+      {
+        "key": "A",
+        "label": "menos de um segundo"
+      },
+      {
+        "key": "B",
+        "label": "cerca de oito minutos"
+      },
+      {
+        "key": "C",
+        "label": "duas horas"
+      }
+    ],
+    "correctKey": "B"
+  },
+  {
+    "id": "rob_floresta",
+    "category": "Robôs e IA",
+    "question": "Verdadeiro ou falso: já existem robôs e drones brasileiros que usam câmeras e inteligência artificial para achar pragas em plantações e proteger florestas?",
+    "answer": "Verdadeiro",
+    "funFact": "Sensores e visão computacional ajudam a economizar água e detectar problemas na lavoura antes que se espalhem.",
+    "shortQuestion": "Já existem robôs e drones brasileiros que usam câmeras e inteligência artificial para achar pragas em plantações e proteger florestas?",
+    "options": [
+      {
+        "key": "V",
+        "label": "Verdadeiro"
+      },
+      {
+        "key": "F",
+        "label": "Falso"
+      }
+    ],
+    "correctKey": "V"
+  },
+  {
+    "id": "rob_nome",
+    "category": "Robôs e IA",
+    "question": "A palavra robô veio de uma palavra antiga de língua tcheca que significava o quê? A, homem de lata; B, trabalho forçado; ou C, cérebro elétrico?",
+    "answer": "B, trabalho forçado",
+    "funFact": "Ela apareceu pela primeira vez numa peça de teatro de 1920 escrita por Karel Capek.",
+    "shortQuestion": "A palavra robô veio de uma palavra antiga de língua tcheca que significava o quê?",
+    "options": [
+      {
+        "key": "A",
+        "label": "homem de lata"
+      },
+      {
+        "key": "B",
+        "label": "trabalho forçado"
+      },
+      {
+        "key": "C",
+        "label": "cérebro elétrico"
+      }
+    ],
+    "correctKey": "B"
+  },
+  {
+    "id": "rob_lidar",
+    "category": "Robôs e IA",
+    "question": "Como muitos robôs e carros autônomos enxergam obstáculos no escuro usando o sensor LiDAR? A, soltando cheiros; B, disparando feixes de luz invisível e medindo o reflexo; ou C, usando bússola?",
+    "answer": "B, disparando feixes de luz invisível e medindo o reflexo",
+    "funFact": "O LiDAR mede o tempo que milhões de pulsos de laser levam para bater num objeto e voltar, montando um mapa 3D.",
+    "shortQuestion": "Como muitos robôs e carros autônomos enxergam obstáculos no escuro usando o sensor LiDAR?",
+    "options": [
+      {
+        "key": "A",
+        "label": "soltando cheiros"
+      },
+      {
+        "key": "B",
+        "label": "disparando feixes de luz invisível e medindo o reflexo"
+      },
+      {
+        "key": "C",
+        "label": "usando bússola"
+      }
+    ],
+    "correctKey": "B"
+  },
+  {
+    "id": "rob_xadrez",
+    "category": "Robôs e IA",
+    "question": "Verdadeiro ou falso: um computador venceu o campeão mundial de xadrez pela primeira vez ainda nos anos noventa?",
+    "answer": "Verdadeiro",
+    "funFact": "Em 1997, o supercomputador Deep Blue derrotou Garry Kasparov em uma partida histórica.",
+    "shortQuestion": "Um computador venceu o campeão mundial de xadrez pela primeira vez ainda nos anos noventa?",
+    "options": [
+      {
+        "key": "V",
+        "label": "Verdadeiro"
+      },
+      {
+        "key": "F",
+        "label": "Falso"
+      }
+    ],
+    "correctKey": "V"
+  },
+  {
+    "id": "rob_cirurgia",
+    "category": "Robôs e IA",
+    "question": "Em hospitais modernos, robôs cirúrgicos operam sozinhos ou são controlados pelas mãos de médicos? A, operam totalmente sozinhos; B, são controlados por cirurgiões; ou C, só servem para tirar raio X?",
+    "answer": "B, são controlados por cirurgiões",
+    "funFact": "O médico comanda os braços robóticos com precisão milimétrica e sem tremor nas mãos.",
+    "shortQuestion": "Em hospitais modernos, robôs cirúrgicos operam sozinhos ou são controlados pelas mãos de médicos?",
+    "options": [
+      {
+        "key": "A",
+        "label": "operam totalmente sozinhos"
+      },
+      {
+        "key": "B",
+        "label": "são controlados por cirurgiões"
+      },
+      {
+        "key": "C",
+        "label": "só servem para tirar raio X"
+      }
+    ],
+    "correctKey": "B"
+  },
+  {
+    "id": "rob_treino",
+    "category": "Robôs e IA",
+    "question": "Como uma inteligência artificial aprende a reconhecer um cachorro em uma foto? A, lendo o dicionário; B, analisando milhares de exemplos de fotos; ou C, ouvindo latidos?",
+    "answer": "B, analisando milhares de exemplos de fotos",
+    "funFact": "As redes neurais encontram padrões visuais repetidos depois de ver muitos exemplos rotulados.",
+    "shortQuestion": "Como uma inteligência artificial aprende a reconhecer um cachorro em uma foto?",
+    "options": [
+      {
+        "key": "A",
+        "label": "lendo o dicionário"
+      },
+      {
+        "key": "B",
+        "label": "analisando milhares de exemplos de fotos"
+      },
+      {
+        "key": "C",
+        "label": "ouvindo latidos"
+      }
+    ],
+    "correctKey": "B"
+  },
+  {
+    "id": "rob_bateria",
+    "category": "Robôs e IA",
+    "question": "Verdadeiro ou falso: existem robôs quadrúpedes parecidos com cachorros que conseguem subir escadas e andar em terrenos acidentados?",
+    "answer": "Verdadeiro",
+    "funFact": "Eles usam sensores de equilíbrio e motores rápidos nas patas para não cair nem quando levam um empurrão.",
+    "shortQuestion": "Existem robôs quadrúpedes parecidos com cachorros que conseguem subir escadas e andar em terrenos acidentados?",
+    "options": [
+      {
+        "key": "V",
+        "label": "Verdadeiro"
+      },
+      {
+        "key": "F",
+        "label": "Falso"
+      }
+    ],
+    "correctKey": "V"
+  },
+  {
+    "id": "rob_traducao",
+    "category": "Robôs e IA",
+    "question": "Qual o primeiro passo que um assistente de voz faz quando você fala com ele? A, imprime um papel; B, transforma o som da voz em texto; ou C, tira uma foto?",
+    "answer": "B, transforma o som da voz em texto",
+    "funFact": "Esse processo se chama reconhecimento de fala e acontece em frações de segundo.",
+    "shortQuestion": "Qual o primeiro passo que um assistente de voz faz quando você fala com ele?",
+    "options": [
+      {
+        "key": "A",
+        "label": "imprime um papel"
+      },
+      {
+        "key": "B",
+        "label": "transforma o som da voz em texto"
+      },
+      {
+        "key": "C",
+        "label": "tira uma foto"
+      }
+    ],
+    "correctKey": "B"
+  },
+  {
+    "id": "cie_polvo",
+    "category": "Ciência e Natureza",
+    "question": "Quantos corações um polvo tem dentro do corpo? A, um só; B, dois; ou C, três?",
+    "answer": "C, três",
+    "funFact": "Dois corações bombeiam sangue para as brânquias e o terceiro leva sangue para o resto do corpo.",
+    "shortQuestion": "Quantos corações um polvo tem dentro do corpo?",
+    "options": [
+      {
+        "key": "A",
+        "label": "um só"
+      },
+      {
+        "key": "B",
+        "label": "dois"
+      },
+      {
+        "key": "C",
+        "label": "três"
+      }
+    ],
+    "correctKey": "C"
+  },
+  {
+    "id": "cie_agua_quente",
+    "category": "Ciência e Natureza",
+    "question": "Verdadeiro ou falso: o som viaja mais rápido debaixo da água do que no ar?",
+    "answer": "Verdadeiro",
+    "funFact": "Na água as moléculas ficam bem mais juntas, então o som anda mais de quatro vezes mais rápido do que no ar.",
+    "shortQuestion": "O som viaja mais rápido debaixo da água do que no ar?",
+    "options": [
+      {
+        "key": "V",
+        "label": "Verdadeiro"
+      },
+      {
+        "key": "F",
+        "label": "Falso"
+      }
+    ],
+    "correctKey": "V"
+  },
+  {
+    "id": "cie_banana_dna",
+    "category": "Ciência e Natureza",
+    "question": "Verdadeiro ou falso: seres humanos compartilham mais da metade do seu DNA com uma banana?",
+    "answer": "Verdadeiro",
+    "funFact": "Cerca de sessenta por cento dos genes básicos que fazem células funcionarem são parecidos em vários seres vivos.",
+    "shortQuestion": "Seres humanos compartilham mais da metade do seu DNA com uma banana?",
+    "options": [
+      {
+        "key": "V",
+        "label": "Verdadeiro"
+      },
+      {
+        "key": "F",
+        "label": "Falso"
+      }
+    ],
+    "correctKey": "V"
+  },
+  {
+    "id": "cie_relampago",
+    "category": "Ciência e Natureza",
+    "question": "Por que vemos o clarão do relâmpago antes de ouvir o trovão? A, porque a luz é muito mais rápida que o som; B, porque o trovão nasce depois; ou C, porque os olhos ficam mais perto do céu?",
+    "answer": "A, porque a luz é muito mais rápida que o som",
+    "funFact": "Os dois acontecem juntos, mas a luz chega quase na hora enquanto o som leva cerca de três segundos por quilômetro.",
+    "shortQuestion": "Por que vemos o clarão do relâmpago antes de ouvir o trovão?",
+    "options": [
+      {
+        "key": "A",
+        "label": "porque a luz é muito mais rápida que o som"
+      },
+      {
+        "key": "B",
+        "label": "porque o trovão nasce depois"
+      },
+      {
+        "key": "C",
+        "label": "porque os olhos ficam mais perto do céu"
+      }
+    ],
+    "correctKey": "A"
+  },
+  {
+    "id": "cie_mel",
+    "category": "Ciência e Natureza",
+    "question": "Qual destes alimentos praticamente não estraga se ficar bem fechado num pote? A, leite; B, mel puro; ou C, pão?",
+    "answer": "B, mel puro",
+    "funFact": "O mel tem pouquíssima água e é ácido, o que impede bactérias de crescerem dentro dele.",
+    "shortQuestion": "Qual destes alimentos praticamente não estraga se ficar bem fechado num pote?",
+    "options": [
+      {
+        "key": "A",
+        "label": "leite"
+      },
+      {
+        "key": "B",
+        "label": "mel puro"
+      },
+      {
+        "key": "C",
+        "label": "pão"
+      }
+    ],
+    "correctKey": "B"
+  },
+  {
+    "id": "cie_ossos_bebe",
+    "category": "Ciência e Natureza",
+    "question": "Quem tem mais ossos no corpo? A, um bebê recém-nascido; B, um adulto; ou C, os dois têm o mesmo número?",
+    "answer": "A, um bebê recém-nascido",
+    "funFact": "Bebês nascem com cerca de trezentos ossos que vão se fundindo com o crescimento até ficarem duzentos e seis.",
+    "shortQuestion": "Quem tem mais ossos no corpo?",
+    "options": [
+      {
+        "key": "A",
+        "label": "um bebê recém-nascido"
+      },
+      {
+        "key": "B",
+        "label": "um adulto"
+      },
+      {
+        "key": "C",
+        "label": "os dois têm o mesmo número"
+      }
+    ],
+    "correctKey": "A"
+  },
+  {
+    "id": "cie_formiga",
+    "category": "Ciência e Natureza",
+    "question": "Verdadeiro ou falso: uma formiga consegue carregar objetos muito mais pesados do que o próprio corpo?",
+    "answer": "Verdadeiro",
+    "funFact": "Pelo tamanho pequeno, a força relativa dos músculos da formiga permite carregar dezenas de vezes o seu próprio peso.",
+    "shortQuestion": "Uma formiga consegue carregar objetos muito mais pesados do que o próprio corpo?",
+    "options": [
+      {
+        "key": "V",
+        "label": "Verdadeiro"
+      },
+      {
+        "key": "F",
+        "label": "Falso"
+      }
+    ],
+    "correctKey": "V"
+  },
+  {
+    "id": "cie_baleia",
+    "category": "Ciência e Natureza",
+    "question": "Qual é o maior animal que já existiu na história da Terra, incluindo os dinossauros? A, o Tiranossauro Rex; B, a baleia-azul; ou C, o mamute?",
+    "answer": "B, a baleia-azul",
+    "funFact": "Uma baleia-azul adulta pode passar de trinta metros de comprimento e pesar mais que qualquer dinossauro conhecido.",
+    "shortQuestion": "Qual é o maior animal que já existiu na história da Terra, incluindo os dinossauros?",
+    "options": [
+      {
+        "key": "A",
+        "label": "o Tiranossauro Rex"
+      },
+      {
+        "key": "B",
+        "label": "a baleia-azul"
+      },
+      {
+        "key": "C",
+        "label": "o mamute"
+      }
+    ],
+    "correctKey": "B"
+  },
+  {
+    "id": "din_aves",
+    "category": "Dinossauros e Terra",
+    "question": "Verdadeiro ou falso: as galinhas e os passarinhos de hoje são parentes diretos dos dinossauros?",
+    "answer": "Verdadeiro",
+    "funFact": "As aves evoluíram de um grupo de dinossauros com penas que sobreviveu à extinção há sessenta e seis milhões de anos.",
+    "shortQuestion": "As galinhas e os passarinhos de hoje são parentes diretos dos dinossauros?",
+    "options": [
+      {
+        "key": "V",
+        "label": "Verdadeiro"
+      },
+      {
+        "key": "F",
+        "label": "Falso"
+      }
+    ],
+    "correctKey": "V"
+  },
+  {
+    "id": "din_brasil",
+    "category": "Dinossauros e Terra",
+    "question": "Verdadeiro ou falso: já foram encontrados fósseis de dinossauros gigantes aqui no Brasil?",
+    "answer": "Verdadeiro",
+    "funFact": "O Brasil tem vários fósseis famosos, como o Austroposeidon, um gigante encontrado no interior de São Paulo.",
+    "shortQuestion": "Já foram encontrados fósseis de dinossauros gigantes aqui no Brasil?",
+    "options": [
+      {
+        "key": "V",
+        "label": "Verdadeiro"
+      },
+      {
+        "key": "F",
+        "label": "Falso"
+      }
+    ],
+    "correctKey": "V"
+  },
+  {
+    "id": "din_oceano",
+    "category": "Dinossauros e Terra",
+    "question": "Aproximadamente quanto da superfície da Terra é coberto por água? A, trinta por cento; B, cinquenta por cento; ou C, setenta por cento?",
+    "answer": "C, setenta por cento",
+    "funFact": "Por isso a Terra vista do espaço parece uma bola azul brilhante.",
+    "shortQuestion": "Aproximadamente quanto da superfície da Terra é coberto por água?",
+    "options": [
+      {
+        "key": "A",
+        "label": "trinta por cento"
+      },
+      {
+        "key": "B",
+        "label": "cinquenta por cento"
+      },
+      {
+        "key": "C",
+        "label": "setenta por cento"
+      }
+    ],
+    "correctKey": "C"
+  },
+  {
+    "id": "din_vulcao_oceano",
+    "category": "Dinossauros e Terra",
+    "question": "Onde fica a maior parte dos vulcões ativos do planeta Terra? A, no fundo dos oceanos; B, no meio dos desertos; ou C, na Antártida?",
+    "answer": "A, no fundo dos oceanos",
+    "funFact": "Mais de setenta por cento das erupções vulcânicas da Terra acontecem debaixo do mar.",
+    "shortQuestion": "Onde fica a maior parte dos vulcões ativos do planeta Terra?",
+    "options": [
+      {
+        "key": "A",
+        "label": "no fundo dos oceanos"
+      },
+      {
+        "key": "B",
+        "label": "no meio dos desertos"
+      },
+      {
+        "key": "C",
+        "label": "na Antártida"
+      }
+    ],
+    "correctKey": "A"
+  },
+  {
+    "id": "din_gelo_boia",
+    "category": "Dinossauros e Terra",
+    "question": "Por que o gelo boia no copo de água em vez de afundar? A, porque tem ar preso; B, porque a água expande quando congela e fica menos densa; ou C, porque o gelo é mais leve que o ar?",
+    "answer": "B, porque a água expande quando congela e fica menos densa",
+    "funFact": "Isso salva os peixes no inverno, porque só a camada de cima dos lagos congela.",
+    "shortQuestion": "Por que o gelo boia no copo de água em vez de afundar?",
+    "options": [
+      {
+        "key": "A",
+        "label": "porque tem ar preso"
+      },
+      {
+        "key": "B",
+        "label": "porque a água expande quando congela e fica menos densa"
+      },
+      {
+        "key": "C",
+        "label": "porque o gelo é mais leve que o ar"
+      }
+    ],
+    "correctKey": "B"
+  },
+  {
+    "id": "din_diamante_chuva",
+    "category": "Dinossauros e Terra",
+    "question": "Verdadeiro ou falso: cientistas acreditam que dentro de planetas como Urano e Netuno pode chover diamantes?",
+    "answer": "Verdadeiro",
+    "funFact": "A pressão lá dentro é tão gigantesca que esmaga átomos de carbono até formar cristais de diamante.",
+    "shortQuestion": "Cientistas acreditam que dentro de planetas como Urano e Netuno pode chover diamantes?",
+    "options": [
+      {
+        "key": "V",
+        "label": "Verdadeiro"
+      },
+      {
+        "key": "F",
+        "label": "Falso"
+      }
+    ],
+    "correctKey": "V"
+  },
+  {
+    "id": "din_estegossauro",
+    "category": "Dinossauros e Terra",
+    "question": "Quem viveu mais perto no tempo do Tiranossauro Rex? A, o Estegossauro; B, nós, seres humanos; ou C, os dois viveram juntos?",
+    "answer": "B, nós, seres humanos",
+    "funFact": "O Estegossauro já estava extinto havia mais de oitenta milhões de anos quando o Tiranossauro apareceu.",
+    "shortQuestion": "Quem viveu mais perto no tempo do Tiranossauro Rex?",
+    "options": [
+      {
+        "key": "A",
+        "label": "o Estegossauro"
+      },
+      {
+        "key": "B",
+        "label": "nós, seres humanos"
+      },
+      {
+        "key": "C",
+        "label": "os dois viveram juntos"
+      }
+    ],
+    "correctKey": "B"
+  },
+  {
+    "id": "inv_aviao",
+    "category": "Invenções Brasileiras",
+    "question": "Qual inventor brasileiro ficou famoso mundialmente em 1906 por voar com o avião 14-Bis em Paris? A, Santos Dumont; B, Oswaldo Cruz; ou C, Vital Brazil?",
+    "answer": "A, Santos Dumont",
+    "funFact": "O 14-Bis decolou com motor próprio diante de uma multidão e entrou para a história da aviação.",
+    "shortQuestion": "Qual inventor brasileiro ficou famoso mundialmente em 1906 por voar com o avião 14-Bis em Paris?",
+    "options": [
+      {
+        "key": "A",
+        "label": "Santos Dumont"
+      },
+      {
+        "key": "B",
+        "label": "Oswaldo Cruz"
+      },
+      {
+        "key": "C",
+        "label": "Vital Brazil"
+      }
+    ],
+    "correctKey": "A"
+  },
+  {
+    "id": "inv_relogio_pulso",
+    "category": "Invenções Brasileiras",
+    "question": "Verdadeiro ou falso: o relógio de pulso ficou popular porque Santos Dumont precisava ver as horas sem tirar as mãos do controle do avião?",
+    "answer": "Verdadeiro",
+    "funFact": "Ele pediu ao amigo Louis Cartier um relógio preso no pulso, e a ideia conquistou o mundo todo.",
+    "shortQuestion": "O relógio de pulso ficou popular porque Santos Dumont precisava ver as horas sem tirar as mãos do controle do avião?",
+    "options": [
+      {
+        "key": "V",
+        "label": "Verdadeiro"
+      },
+      {
+        "key": "F",
+        "label": "Falso"
+      }
+    ],
+    "correctKey": "V"
+  },
+  {
+    "id": "inv_urna",
+    "category": "Invenções Brasileiras",
+    "question": "Qual tecnologia brasileira permite apurar milhões de votos em poucas horas no dia da eleição? A, o código de barras; B, a urna eletrônica; ou C, o fax?",
+    "answer": "B, a urna eletrônica",
+    "funFact": "Ela foi desenvolvida no Brasil nos anos noventa com engenheiros brasileiros e é referência mundial em velocidade de apuração.",
+    "shortQuestion": "Qual tecnologia brasileira permite apurar milhões de votos em poucas horas no dia da eleição?",
+    "options": [
+      {
+        "key": "A",
+        "label": "o código de barras"
+      },
+      {
+        "key": "B",
+        "label": "a urna eletrônica"
+      },
+      {
+        "key": "C",
+        "label": "o fax"
+      }
+    ],
+    "correctKey": "B"
+  },
+  {
+    "id": "inv_soro",
+    "category": "Invenções Brasileiras",
+    "question": "O cientista brasileiro Vital Brazil ficou famoso por criar qual avanço médico? A, o soro contra veneno de cobras; B, o raio X; ou C, a penicilina?",
+    "answer": "A, o soro contra veneno de cobras",
+    "funFact": "Ele descobriu que cada tipo de cobra precisava de um soro específico e salvou milhares de vidas no Brasil.",
+    "shortQuestion": "O cientista brasileiro Vital Brazil ficou famoso por criar qual avanço médico?",
+    "options": [
+      {
+        "key": "A",
+        "label": "o soro contra veneno de cobras"
+      },
+      {
+        "key": "B",
+        "label": "o raio X"
+      },
+      {
+        "key": "C",
+        "label": "a penicilina"
+      }
+    ],
+    "correctKey": "A"
+  },
+  {
+    "id": "inv_sirius",
+    "category": "Invenções Brasileiras",
+    "question": "O Brasil tem em Campinas uma das máquinas científicas mais avançadas do mundo, chamada Sirius. O que ela faz? A, lança satélites; B, funciona como um super microscópio de luz para ver átomos e moléculas; ou C, fabrica energia eólica?",
+    "answer": "B, funciona como um super microscópio de luz para ver átomos e moléculas",
+    "funFact": "O Sirius é um acelerador de elétrons usado para estudar vírus, remédios, baterias e novos materiais.",
+    "shortQuestion": "O Brasil tem em Campinas uma das máquinas científicas mais avançadas do mundo, chamada Sirius. O que ela faz?",
+    "options": [
+      {
+        "key": "A",
+        "label": "lança satélites"
+      },
+      {
+        "key": "B",
+        "label": "funciona como um super microscópio de luz para ver átomos e moléculas"
+      },
+      {
+        "key": "C",
+        "label": "fabrica energia eólica"
+      }
+    ],
+    "correctKey": "B"
+  },
+  {
+    "id": "inv_microondas",
+    "category": "Invenções Brasileiras",
+    "question": "Verdadeiro ou falso: o forno de micro-ondas foi inventado por acidente quando uma barra de chocolate derreteu no bolso de um engenheiro perto de um radar?",
+    "answer": "Verdadeiro",
+    "funFact": "Percy Spencer percebeu que as ondas de radar aqueciam comida e testou logo depois com milho de pipoca.",
+    "shortQuestion": "O forno de micro-ondas foi inventado por acidente quando uma barra de chocolate derreteu no bolso de um engenheiro perto de um radar?",
+    "options": [
+      {
+        "key": "V",
+        "label": "Verdadeiro"
+      },
+      {
+        "key": "F",
+        "label": "Falso"
+      }
+    ],
+    "correctKey": "V"
+  },
+  {
+    "id": "ldb_erro",
+    "category": "Lei do Bem e Inovação",
+    "question": "Verdadeiro ou falso: se uma empresa testa uma invenção difícil na Lei do Bem e o experimento dá errado, ela perde o incentivo?",
+    "answer": "Falso",
+    "funFact": "Na ciência, descobrir que um caminho não funciona também gera conhecimento e comprova o desafio técnico.",
+    "shortQuestion": "Se uma empresa testa uma invenção difícil na Lei do Bem e o experimento dá errado, ela perde o incentivo?",
+    "options": [
+      {
+        "key": "V",
+        "label": "Verdadeiro"
+      },
+      {
+        "key": "F",
+        "label": "Falso"
+      }
+    ],
+    "correctKey": "F"
+  },
+  {
+    "id": "ldb_previa",
+    "category": "Lei do Bem e Inovação",
+    "question": "Para usar a Lei do Bem, a empresa precisa pedir permissão ao governo antes de começar a pesquisar? A, sim, sempre antes; B, não, o incentivo é automático e declarado depois no FORMP&D; ou C, só em anos pares?",
+    "answer": "B, não, o incentivo é automático e declarado depois no FORMP&D",
+    "funFact": "A empresa faz a pesquisa durante o ano, guarda os registros técnicos e declara tudo no ano seguinte.",
+    "shortQuestion": "Para usar a Lei do Bem, a empresa precisa pedir permissão ao governo antes de começar a pesquisar?",
+    "options": [
+      {
+        "key": "A",
+        "label": "sim, sempre antes"
+      },
+      {
+        "key": "B",
+        "label": "não, o incentivo é automático e declarado depois no FORMP&D"
+      },
+      {
+        "key": "C",
+        "label": "só em anos pares"
+      }
+    ],
+    "correctKey": "B"
+  },
+  {
+    "id": "ldb_software",
+    "category": "Lei do Bem e Inovação",
+    "question": "Verdadeiro ou falso: criar um algoritmo ou software com inovação técnica real pode entrar na Lei do Bem?",
+    "answer": "Verdadeiro",
+    "funFact": "O que não entra é apenas instalar um programa pronto de prateleira sem desafio tecnológico.",
+    "shortQuestion": "Criar um algoritmo ou software com inovação técnica real pode entrar na Lei do Bem?",
+    "options": [
+      {
+        "key": "V",
+        "label": "Verdadeiro"
+      },
+      {
+        "key": "F",
+        "label": "Falso"
+      }
+    ],
+    "correctKey": "V"
+  },
+  {
+    "id": "ldb_cor_caixa",
+    "category": "Lei do Bem e Inovação",
+    "question": "Se uma fábrica só mudar a cor da caixa de um suco sem mudar a fórmula nem a tecnologia, isso conta como pesquisa na Lei do Bem? Verdadeiro ou falso?",
+    "answer": "Falso",
+    "funFact": "Trocar só a embalagem ou a cor é rotina comercial; a Lei do Bem pede desafio científico ou tecnológico real.",
+    "shortQuestion": "Se uma fábrica só mudar a cor da caixa de um suco sem mudar a fórmula nem a tecnologia, isso conta como pesquisa na Lei do Bem??",
+    "options": [
+      {
+        "key": "V",
+        "label": "Verdadeiro"
+      },
+      {
+        "key": "F",
+        "label": "Falso"
+      }
+    ],
+    "correctKey": "F"
+  },
+  {
+    "id": "ldb_universidade",
+    "category": "Lei do Bem e Inovação",
+    "question": "Verdadeiro ou falso: empresas que usam a Lei do Bem podem fazer parceria com universidades públicas, como a UFF, para desenvolver pesquisas?",
+    "answer": "Verdadeiro",
+    "funFact": "A parceria entre empresas e universidades aproxima a ciência de laboratório dos produtos que usamos no dia a dia.",
+    "shortQuestion": "Empresas que usam a Lei do Bem podem fazer parceria com universidades públicas, como a UFF, para desenvolver pesquisas?",
+    "options": [
+      {
+        "key": "V",
+        "label": "Verdadeiro"
+      },
+      {
+        "key": "F",
+        "label": "Falso"
+      }
+    ],
+    "correctKey": "V"
+  },
+  {
+    "id": "ldb_tamanho",
+    "category": "Lei do Bem e Inovação",
+    "question": "Só empresas gigantescas podem usar a Lei do Bem? A, sim, só multinacionais; B, não, qualquer empresa no Lucro Real com lucro e certidões em dia pode usar; ou C, só bancos?",
+    "answer": "B, não, qualquer empresa no Lucro Real com lucro e certidões em dia pode usar",
+    "funFact": "Mais de quatro mil empresas de vários portes já usam a Lei do Bem no Brasil.",
+    "shortQuestion": "Só empresas gigantescas podem usar a Lei do Bem?",
+    "options": [
+      {
+        "key": "A",
+        "label": "sim, só multinacionais"
+      },
+      {
+        "key": "B",
+        "label": "não, qualquer empresa no Lucro Real com lucro e certidões em dia pode usar"
+      },
+      {
+        "key": "C",
+        "label": "só bancos"
+      }
+    ],
+    "correctKey": "B"
+  },
+  {
+    "id": "ldb_numeros",
+    "category": "Lei do Bem e Inovação",
+    "question": "Aproximadamente quantos projetos de inovação foram apoiados pela Lei do Bem no Brasil só em 2024? A, cerca de cem; B, cerca de mil; ou C, quase catorze mil projetos?",
+    "answer": "C, quase catorze mil projetos",
+    "funFact": "Foram mais de quatro mil empresas e mais de cinquenta e um bilhões de reais investidos em pesquisa e inovação em um único ano.",
+    "shortQuestion": "Aproximadamente quantos projetos de inovação foram apoiados pela Lei do Bem no Brasil só em 2024?",
+    "options": [
+      {
+        "key": "A",
+        "label": "cerca de cem"
+      },
+      {
+        "key": "B",
+        "label": "cerca de mil"
+      },
+      {
+        "key": "C",
+        "label": "quase catorze mil projetos"
+      }
+    ],
+    "correctKey": "C"
+  }
+]
