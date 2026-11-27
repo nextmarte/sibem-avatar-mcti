@@ -95,17 +95,25 @@ const clientSessionId =
     ? crypto.randomUUID()
     : `s_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
 
+const PAGE_BOOT_MS = Date.now();
+const VISION_PREFER_GPU = new URLSearchParams(window.location.search).get('vision') === 'gpu';
+
 let ws = null;
+let wsConnectedAtMs = 0;
 let liveMode = false;
 let liveStartedAtMs = 0;
 let liveConnectPromise = null;
 let quizActive = false;
+let activeQuizQuestionId = '';
 let simActive = false;
 let lastAttractWaveMs = 0;
 let pttMode = localStorage.getItem('sibem_mic_mode') !== 'continuous';
 let pttHolding = false;
 let pttCommitGraceTimer = null;
 let cameraActive = false;
+let cameraToggling = false;
+let lastPipLabelKey = '';
+let lastAutoGreetMs = 0;
 let mouseGazeActive = false;
 let webcamStream = null;
 let faceLandmarker = null;
@@ -267,6 +275,7 @@ function rememberVisitorName(name) {
 }
 
 let activeAudio = null;
+let audioWatchdogTimer = null;
 const audioQueue = [];
 let speaking = false;
 let busy = false;
@@ -342,11 +351,22 @@ function sendGaze(nx, ny, detected, source) {
   sendWsJson({ type: 'gaze', x: nx, y: ny, detected, source });
 }
 
+function clearAudioWatchdog() {
+  if (audioWatchdogTimer) {
+    clearTimeout(audioWatchdogTimer);
+    audioWatchdogTimer = null;
+  }
+}
+
 function stopAudioPlayback() {
+  clearAudioWatchdog();
   audioQueue.length = 0;
   if (activeAudio) {
     try {
       activeAudio.onended = null;
+      activeAudio.onerror = null;
+      activeAudio.onstalled = null;
+      activeAudio.onloadedmetadata = null;
       activeAudio.pause();
       URL.revokeObjectURL(activeAudio.src);
     } catch {
@@ -399,19 +419,64 @@ async function startNextQueuedSpeech({ isFreshStart = false } = {}) {
   interruptBtn.classList.remove('hidden');
   setUiState('speaking', 'Falando');
   stopLiveMic();
-  audio.onended = () => {
+
+  let settledAudio = false;
+  const settleAudio = (reason = 'ended') => {
+    if (settledAudio) return;
+    settledAudio = true;
+    clearAudioWatchdog();
+    audio.onended = null;
+    audio.onerror = null;
+    audio.onstalled = null;
+    audio.onloadedmetadata = null;
+    if (reason !== 'ended') {
+      try {
+        audio.pause();
+      } catch {
+        // ignore
+      }
+      reportClientEvent('audio_recovery', { reason }, 'warn');
+    }
     if (activeAudio === audio) activeAudio = null;
-    URL.revokeObjectURL(url);
+    try {
+      URL.revokeObjectURL(url);
+    } catch {
+      // ignore
+    }
     if (audioQueue.length > 0) {
       void startNextQueuedSpeech({ isFreshStart: false });
     } else {
       finishSpeakingUi();
     }
   };
+
+  const armWatchdog = (ms) => {
+    clearAudioWatchdog();
+    audioWatchdogTimer = setTimeout(() => {
+      if (activeAudio === audio) {
+        settleAudio('watchdog_timeout');
+      }
+    }, ms);
+  };
+
+  audio.onended = () => settleAudio('ended');
+  audio.onerror = () => settleAudio('audio_error');
+  audio.onstalled = () => {
+    // Allow brief recovery; if still stalled after 5s, advance queue so speaking never locks up
+    armWatchdog(5000);
+  };
+  audio.onloadedmetadata = () => {
+    if (Number.isFinite(audio.duration) && audio.duration > 0) {
+      armWatchdog(Math.min(35000, Math.max(8000, Math.ceil((audio.duration + 4.5) * 1000))));
+    }
+  };
+  armWatchdog(28000);
+
   if (isFreshStart) {
     // Align voice onset to the already-decoded talking frame painted on canvas
     await waitForNextCanvasFrame(55);
-    if (activeAudio !== audio) {
+    if (activeAudio !== audio || settledAudio) {
+      clearAudioWatchdog();
       URL.revokeObjectURL(url);
       return;
     }
@@ -419,18 +484,15 @@ async function startNextQueuedSpeech({ isFreshStart = false } = {}) {
   void audio.play().catch((err) => {
     console.warn('[audio play]', err);
     reportClientEvent('audio_play_error', { message: String(err?.message || err) }, 'error');
-    if (activeAudio === audio) activeAudio = null;
-    URL.revokeObjectURL(url);
-    if (audioQueue.length > 0) {
-      void startNextQueuedSpeech({ isFreshStart: false });
-    } else {
-      finishSpeakingUi();
-    }
+    settleAudio('play_rejected');
   });
 }
 
 function playSpeechBase64(b64, mime = 'audio/mpeg') {
   if (!b64) return;
+  if (audioQueue.length >= 6) {
+    audioQueue.shift();
+  }
   audioQueue.push({ b64, mime });
   if (!activeAudio) {
     void startNextQueuedSpeech({ isFreshStart: true });
@@ -463,18 +525,30 @@ async function drawJpegBuffer(arrayBuffer) {
     while (pendingFrameBuffer) {
       const nextBuf = pendingFrameBuffer;
       pendingFrameBuffer = null;
-      const blob = new Blob([nextBuf], { type: 'image/jpeg' });
-      const bmp = await createImageBitmap(blob);
-      if (avatarCanvas.width !== bmp.width || avatarCanvas.height !== bmp.height) {
-        avatarCanvas.width = bmp.width;
-        avatarCanvas.height = bmp.height;
-      }
-      avatarCtx.drawImage(bmp, 0, 0);
-      bmp.close();
-      avatarCanvas.classList.add('live');
-      if (framePaintWaiters.length > 0) {
-        const waiters = framePaintWaiters.splice(0, framePaintWaiters.length);
-        for (const fn of waiters) fn();
+      let bmp = null;
+      try {
+        const blob = new Blob([nextBuf], { type: 'image/jpeg' });
+        bmp = await createImageBitmap(blob);
+        if (avatarCanvas.width !== bmp.width || avatarCanvas.height !== bmp.height) {
+          avatarCanvas.width = bmp.width;
+          avatarCanvas.height = bmp.height;
+        }
+        avatarCtx.drawImage(bmp, 0, 0);
+        avatarCanvas.classList.add('live');
+        if (framePaintWaiters.length > 0) {
+          const waiters = framePaintWaiters.splice(0, framePaintWaiters.length);
+          for (const fn of waiters) fn();
+        }
+      } catch {
+        // Ignore single corrupted frame without breaking render loop
+      } finally {
+        if (bmp) {
+          try {
+            bmp.close();
+          } catch {
+            // ignore
+          }
+        }
       }
     }
   } finally {
@@ -564,6 +638,7 @@ function connectAvatarWs() {
         }
         const msg = JSON.parse(ev.data);
         if (msg.type === 'ready') {
+          wsConnectedAtMs = Date.now();
           if (!settled) {
             settled = true;
             if (retryTimer) {
@@ -592,17 +667,25 @@ function connectAvatarWs() {
       };
 
       socket.onclose = (ev) => {
-        if (ws === socket) ws = null;
+        if (ws === socket) {
+          ws = null;
+          wsConnectedAtMs = 0;
+        }
         if (telemetryBadge) telemetryBadge.classList.add('hidden');
         pendingFrameBuffer = null;
-        avatarCanvas.classList.remove('live');
+        if (!liveMode) {
+          avatarCanvas.classList.remove('live');
+        }
         if (!settled) {
           scheduleRetryOrFail('A conexão com a Sibem foi encerrada antes de iniciar. Tente novamente.');
           return;
         }
         if (liveMode) {
-          reportClientEvent('ws_closed_unexpected', { code: ev?.code, reason: ev?.reason || '' }, 'warn');
-          scheduleSilentWsReconnect();
+          const isProactive = ev?.code === 4000;
+          if (!isProactive) {
+            reportClientEvent('ws_closed_unexpected', { code: ev?.code, reason: ev?.reason || '' }, 'warn');
+          }
+          scheduleSilentWsReconnect({ silent: isProactive });
         }
       };
     };
@@ -645,12 +728,14 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 
-function scheduleSilentWsReconnect() {
+function scheduleSilentWsReconnect({ silent = false } = {}) {
   if (!liveMode || wsReconnectTimer) return;
   wsReconnectAttempt += 1;
-  const delayMs = Math.min(6000, 1200 * wsReconnectAttempt);
-  setUiState('connecting', 'Reconectando...');
-  setBanner(true, 'Oscilação de rede detectada — reconectando com a Sibem automaticamente...');
+  const delayMs = silent ? 250 : Math.min(6000, 1000 * wsReconnectAttempt);
+  if (!silent) {
+    setUiState('connecting', 'Reconectando...');
+    setBanner(true, 'Oscilação de rede detectada — reconectando com a Sibem automaticamente...');
+  }
   wsReconnectTimer = setTimeout(async () => {
     wsReconnectTimer = null;
     if (!liveMode) return;
@@ -660,9 +745,11 @@ function scheduleSilentWsReconnect() {
       setBanner(false);
       setUiState('ready', 'Ao vivo');
       ensureLiveMicRunning();
-      reportClientEvent('ws_reconnected', { ok: true }, 'info');
+      if (!silent) {
+        reportClientEvent('ws_reconnected', { ok: true }, 'info');
+      }
     } catch {
-      if (liveMode) scheduleSilentWsReconnect();
+      if (liveMode) scheduleSilentWsReconnect({ silent: false });
     }
   }, delayMs);
 }
@@ -762,15 +849,38 @@ const cleanupSessionOnExit = () => {
 window.addEventListener('pagehide', cleanupSessionOnExit);
 window.addEventListener('beforeunload', cleanupSessionOnExit);
 
-async function ensureVisionModels() {
+function disposeVisionModels() {
+  if (faceLandmarker) {
+    try {
+      faceLandmarker.close();
+    } catch {
+      // ignore
+    }
+    faceLandmarker = null;
+  }
+  if (gestureRecognizer) {
+    try {
+      gestureRecognizer.close();
+    } catch {
+      // ignore
+    }
+    gestureRecognizer = null;
+  }
+}
+
+async function ensureVisionModels({ forceCpu = false } = {}) {
   if (faceLandmarker && gestureRecognizer) return;
   const vision = await FilesetResolver.forVisionTasks('/mediapipe/wasm');
+  const useGpuFirst = VISION_PREFER_GPU && !forceCpu;
   const createWithDelegate = async (creator) => {
-    try {
-      return await creator('GPU');
-    } catch {
-      return await creator('CPU');
+    if (useGpuFirst) {
+      try {
+        return await creator('GPU');
+      } catch {
+        // Fall back to CPU delegate for multi-hour WebGL stability
+      }
     }
+    return await creator('CPU');
   };
   if (!faceLandmarker) {
     faceLandmarker = await createWithDelegate((delegate) =>
@@ -780,7 +890,7 @@ async function ensureVisionModels() {
           delegate,
         },
         runningMode: 'VIDEO',
-        numFaces: 3,
+        numFaces: 2,
         outputFaceBlendshapes: true,
       }),
     );
@@ -793,7 +903,7 @@ async function ensureVisionModels() {
           delegate,
         },
         runningMode: 'VIDEO',
-        numHands: 2,
+        numHands: 1,
       }),
     );
   }
@@ -1280,15 +1390,19 @@ async function handleForegroundVisitorSwap(landmarks, { preAudience = '', preGen
       cameraActive &&
       liveMode &&
       ws?.readyState === WebSocket.OPEN &&
+      !quizActive &&
+      !simActive &&
       !busy &&
       !speaking &&
       !userSpeaking &&
       !pttHolding &&
       !scribeTranscribing &&
-      Date.now() - lastSpeakEndedMs > 3000
+      Date.now() - lastSpeakEndedMs > 3000 &&
+      Date.now() - lastAutoGreetMs > 25000
     ) {
       visitorGreeted = true;
       hadPreviousVisitor = true;
+      lastAutoGreetMs = Date.now();
       void runTurn({ mode: 'greet' });
     }
   } finally {
@@ -1346,6 +1460,8 @@ async function greetNewVisitor(landmarks) {
       !cameraActive ||
       !liveMode ||
       ws?.readyState !== WebSocket.OPEN ||
+      quizActive ||
+      simActive ||
       busy ||
       speaking ||
       userSpeaking ||
@@ -1365,6 +1481,7 @@ async function greetNewVisitor(landmarks) {
       lastUserInteractionMs = 0;
       pendingQuizReset = true;
     }
+    lastAutoGreetMs = Date.now();
     void runTurn({ mode: 'greet' });
   } finally {
     awaitingNewVisitorGreet = false;
@@ -1376,36 +1493,52 @@ audiencePill.addEventListener('click', () => {
   updateAudienceUi(audience === 'adult' ? 'child' : 'adult');
 });
 
-async function toggleWebcam() {
-  if (cameraActive) {
-    cameraActive = false;
-    saveVisitorProfiles();
-    currentVisitor = null;
-    visitorGreeted = false;
-    stableFaceFrames = 0;
-    awaitingNewVisitorGreet = false;
-    awaitingVisitorName = false;
-    candidateExpr = '';
-    exprHoldStartMs = 0;
-    faceMissingSinceMs = 0;
-    latestSceneSummary = '';
-    swapMismatchFrames = 0;
-    cameraBtn.innerHTML = withIcon('cameraOff', 'Câmera: OFF');
-    cameraBtn.classList.remove('active');
-    cameraPip.classList.add('hidden');
-    if (webcamLoopId) cancelAnimationFrame(webcamLoopId);
-    webcamLoopId = null;
-    if (webcamStream) {
-      webcamStream.getTracks().forEach((t) => t.stop());
-      webcamStream = null;
-    }
-    sendWsJson({ type: 'reset_gaze' });
-    gazePill.classList.add('hidden');
-    gesturePill.classList.add('hidden');
-    return;
+function setPipLabelCached(iconName, text) {
+  const key = `${iconName || ''}|${text}`;
+  if (key === lastPipLabelKey) return;
+  lastPipLabelKey = key;
+  if (iconName) {
+    pipLabel.innerHTML = withIcon(iconName, text, 'sb-icon-sm');
+  } else {
+    pipLabel.textContent = text;
   }
+}
 
+async function toggleWebcam() {
+  if (cameraToggling) return;
+  cameraToggling = true;
   try {
+    if (cameraActive) {
+      cameraActive = false;
+      saveVisitorProfiles();
+      currentVisitor = null;
+      visitorGreeted = false;
+      stableFaceFrames = 0;
+      awaitingNewVisitorGreet = false;
+      awaitingVisitorName = false;
+      candidateExpr = '';
+      exprHoldStartMs = 0;
+      faceMissingSinceMs = 0;
+      latestSceneSummary = '';
+      swapMismatchFrames = 0;
+      lastPipLabelKey = '';
+      cameraBtn.innerHTML = withIcon('cameraOff', 'Câmera: OFF');
+      cameraBtn.classList.remove('active');
+      cameraPip.classList.add('hidden');
+      if (webcamLoopId) cancelAnimationFrame(webcamLoopId);
+      webcamLoopId = null;
+      if (webcamStream) {
+        webcamStream.getTracks().forEach((t) => t.stop());
+        webcamStream = null;
+      }
+      webcamVideo.srcObject = null;
+      disposeVisionModels();
+      sendWsJson({ type: 'reset_gaze' });
+      gazePill.classList.add('hidden');
+      gesturePill.classList.add('hidden');
+      return;
+    }
+
     setBanner(true, 'Ativando câmera...');
     webcamStream = await navigator.mediaDevices.getUserMedia({
       video: { width: { ideal: 480 }, height: { ideal: 360 }, facingMode: 'user' },
@@ -1426,6 +1559,7 @@ async function toggleWebcam() {
     stableFaceFrames = 0;
     awaitingNewVisitorGreet = false;
     faceMissingSinceMs = 0;
+    lastPipLabelKey = '';
     cameraBtn.innerHTML = withIcon('camera', 'Câmera: ON');
     cameraBtn.classList.add('active');
     cameraPip.classList.remove('hidden');
@@ -1438,195 +1572,228 @@ async function toggleWebcam() {
     let lastVideoTime = -1;
     let lastFaceRunMs = 0;
     let lastGestureRunMs = 0;
+    let consecutiveCamErrors = 0;
+    let visionRecovering = false;
     const detectLoop = () => {
       if (!cameraActive) return;
-      const tsMs = performance.now();
-      if (webcamVideo.readyState >= 2 && webcamVideo.currentTime !== lastVideoTime && tsMs - lastFaceRunMs >= 70) {
-        lastVideoTime = webcamVideo.currentTime;
-        lastFaceRunMs = tsMs;
-        const faceRes = faceLandmarker.detectForVideo(webcamVideo, tsMs);
-        webcamOverlayCtx.clearRect(0, 0, webcamOverlay.width, webcamOverlay.height);
+      try {
+        const tsMs = performance.now();
+        if (!visionRecovering && faceLandmarker && webcamVideo.readyState >= 2) {
+          const hasNewFrame = webcamVideo.currentTime !== lastVideoTime;
+          const shouldRunFace = hasNewFrame && tsMs - lastFaceRunMs >= 100;
+          const shouldRunGesture =
+            !shouldRunFace &&
+            gestureRecognizer &&
+            !quizActive &&
+            !simActive &&
+            !busy &&
+            !speaking &&
+            !userSpeaking &&
+            tsMs - lastGestureRunMs >= 240;
 
-        // Pick the LARGEST (closest foreground) face among up to 3 detected faces so corridor passersby never steal focus!
-        const allFaces = faceRes?.faceLandmarks || [];
-        let bestFaceIdx = -1;
-        let faceW = 0;
-        for (let i = 0; i < allFaces.length; i += 1) {
-          const fl = allFaces[i];
-          if (!fl?.length) continue;
-          const lc = fl[234];
-          const rc = fl[454];
-          const w = lc && rc ? Math.hypot(rc.x - lc.x, rc.y - lc.y) : 0.14;
-          if (w > faceW) {
-            faceW = w;
-            bestFaceIdx = i;
-          }
-        }
-        const landmarks = bestFaceIdx >= 0 ? allFaces[bestFaceIdx] : null;
-        const blendshapes = bestFaceIdx >= 0 ? faceRes?.faceBlendshapes?.[bestFaceIdx]?.categories || [] : [];
+          if (shouldRunFace) {
+            lastVideoTime = webcamVideo.currentTime;
+            lastFaceRunMs = tsMs;
+            const faceRes = faceLandmarker.detectForVideo(webcamVideo, tsMs);
+            consecutiveCamErrors = 0;
+            webcamOverlayCtx.clearRect(0, 0, webcamOverlay.width, webcamOverlay.height);
 
-        if (landmarks?.length && faceW >= 0.08) {
-          latestFaceLandmarks = landmarks;
-          if (faceMissingSinceMs && Date.now() - faceMissingSinceMs > 4500) {
-            clearDepartedVisitorState();
-          }
-          faceMissingSinceMs = 0;
-
-          if (!visitorGreeted && !awaitingNewVisitorGreet && !userSpeaking && !pttHolding && !scribeTranscribing) {
-            stableFaceFrames += 1;
-            if (
-              stableFaceFrames >= 8 &&
-              liveMode &&
-              ws?.readyState === WebSocket.OPEN &&
-              !busy &&
-              !speaking &&
-              !userSpeaking &&
-              !pttHolding &&
-              !scribeTranscribing
-            ) {
-              void greetNewVisitor(landmarks);
+            // Pick the LARGEST (closest foreground) face so corridor passersby never steal focus!
+            const allFaces = faceRes?.faceLandmarks || [];
+            let bestFaceIdx = -1;
+            let faceW = 0;
+            for (let i = 0; i < allFaces.length; i += 1) {
+              const fl = allFaces[i];
+              if (!fl?.length) continue;
+              const lc = fl[234];
+              const rc = fl[454];
+              const w = lc && rc ? Math.hypot(rc.x - lc.x, rc.y - lc.y) : 0.14;
+              if (w > faceW) {
+                faceW = w;
+                bestFaceIdx = i;
+              }
             }
-          } else {
-            // Only check for foreground person-swap while completely idle (never accumulate mismatches while user/Sibem is talking!)
-            const idleForSwap =
-              !busy &&
-              !speaking &&
-              !userSpeaking &&
-              !pttHolding &&
-              !scribeTranscribing &&
-              Date.now() - lastSpeakEndedMs > 3500;
-            if (!idleForSwap) {
-              swapMismatchFrames = 0;
-            } else if (currentVisitor && !visitorSwapInFlight && tsMs - lastSwapCheckMs >= 250) {
-              lastSwapCheckMs = tsMs;
-              const liveDesc = computeFaceDescriptor(landmarks);
-              const liveApp = extractFaceAppearance(landmarks);
-              if (liveDesc || liveApp) {
-                const same = isSameForegroundPerson(
-                  { descriptor: liveDesc, appearance: liveApp },
-                  currentVisitor,
-                );
-                if (!same) {
-                  swapMismatchFrames += 1;
-                  // Require 10 consecutive mismatch checks (~2.5s) + 15s cooldown so head turns NEVER interrupt!
-                  if (swapMismatchFrames >= 10 && Date.now() - lastSwapTriggerMs > 15000) {
-                    void handleForegroundVisitorSwap(landmarks);
-                  }
-                } else {
+            const landmarks = bestFaceIdx >= 0 ? allFaces[bestFaceIdx] : null;
+            const blendshapes = bestFaceIdx >= 0 ? faceRes?.faceBlendshapes?.[bestFaceIdx]?.categories || [] : [];
+
+            if (landmarks?.length && faceW >= 0.08) {
+              latestFaceLandmarks = landmarks;
+              if (!quizActive && !simActive && faceMissingSinceMs && Date.now() - faceMissingSinceMs > 8000) {
+                clearDepartedVisitorState();
+              }
+              faceMissingSinceMs = 0;
+
+              if (!visitorGreeted && !awaitingNewVisitorGreet && !quizActive && !simActive && !userSpeaking && !pttHolding && !scribeTranscribing) {
+                stableFaceFrames += 1;
+                if (
+                  stableFaceFrames >= 8 &&
+                  liveMode &&
+                  ws?.readyState === WebSocket.OPEN &&
+                  !busy &&
+                  !speaking &&
+                  !userSpeaking &&
+                  !pttHolding &&
+                  !scribeTranscribing &&
+                  Date.now() - lastAutoGreetMs > 25000
+                ) {
+                  void greetNewVisitor(landmarks);
+                }
+              } else if (!quizActive && !simActive) {
+                // Only check for foreground person-swap while completely idle (never during quiz/simulator/speech!)
+                const idleForSwap =
+                  !busy &&
+                  !speaking &&
+                  !userSpeaking &&
+                  !pttHolding &&
+                  !scribeTranscribing &&
+                  Date.now() - lastSpeakEndedMs > 3500;
+                if (!idleForSwap) {
                   swapMismatchFrames = 0;
+                } else if (currentVisitor && !visitorSwapInFlight && tsMs - lastSwapCheckMs >= 300) {
+                  lastSwapCheckMs = tsMs;
+                  const liveDesc = computeFaceDescriptor(landmarks);
+                  const liveApp = extractFaceAppearance(landmarks);
+                  if (liveDesc || liveApp) {
+                    const same = isSameForegroundPerson(
+                      { descriptor: liveDesc, appearance: liveApp },
+                      currentVisitor,
+                    );
+                    if (!same) {
+                      swapMismatchFrames += 1;
+                      if (swapMismatchFrames >= 10 && Date.now() - lastSwapTriggerMs > 25000 && Date.now() - lastAutoGreetMs > 25000) {
+                        void handleForegroundVisitorSwap(landmarks);
+                      }
+                    } else {
+                      swapMismatchFrames = 0;
+                    }
+                  }
+                }
+                void checkAudienceFromVideo(landmarks);
+              }
+
+              const leftEye = landmarks[33] || landmarks[168];
+              const rightEye = landmarks[263] || landmarks[168];
+              const cx = (leftEye.x + rightEye.x) * 0.5;
+              const cy = (leftEye.y + rightEye.y) * 0.5;
+              const nx = Math.max(-1, Math.min(1, (0.5 - cx) * 2.2));
+              const ny = Math.max(-1, Math.min(1, (cy - 0.5) * 2.2));
+
+              const ox = cx * webcamOverlay.width;
+              const oy = cy * webcamOverlay.height;
+              webcamOverlayCtx.strokeStyle = '#34d399';
+              webcamOverlayCtx.lineWidth = 2;
+              webcamOverlayCtx.beginPath();
+              webcamOverlayCtx.arc(ox, oy, 9, 0, Math.PI * 2);
+              webcamOverlayCtx.stroke();
+
+              // Classify facial expressions (alegria/felicidade, sorriso, tristeza, surpresa)
+              const { expression, smileAvg } = classifyFaceExpression(blendshapes);
+              if (tsMs - lastSmileSentMs > 120) {
+                lastSmileSentMs = tsMs;
+                sendWsJson({ type: 'smile', level: smileAvg > 0.35 ? Math.min(1, (smileAvg - 0.3) * 1.6) : 0 });
+              }
+
+              if (currentVisitor && !quizActive && !expression && swapMismatchFrames === 0 && tsMs - lastDescriptorRefreshMs > 2500) {
+                const sampleDesc = computeFaceDescriptor(landmarks);
+                const sampleApp = extractFaceAppearance(landmarks);
+                if ((sampleDesc || sampleApp) && isSameForegroundPerson({ descriptor: sampleDesc, appearance: sampleApp }, currentVisitor)) {
+                  if (sampleDesc) {
+                    currentVisitor.descriptor = updateRunningDescriptor(currentVisitor.descriptor, sampleDesc, 0.1);
+                  }
+                  if (sampleApp) {
+                    currentVisitor.appearance = updateRunningAppearance(currentVisitor.appearance, sampleApp, 0.1);
+                    currentVisitor.appearances = addAppearanceTemplate(currentVisitor.appearances, sampleApp, 5);
+                  }
+                  lastDescriptorRefreshMs = tsMs;
                 }
               }
-            }
-            void checkAudienceFromVideo(landmarks);
-          }
 
-          const leftEye = landmarks[33] || landmarks[168];
-          const rightEye = landmarks[263] || landmarks[168];
-          const cx = (leftEye.x + rightEye.x) * 0.5;
-          const cy = (leftEye.y + rightEye.y) * 0.5;
-          const nx = Math.max(-1, Math.min(1, (0.5 - cx) * 2.2));
-          const ny = Math.max(-1, Math.min(1, (cy - 0.5) * 2.2));
+              candidateExpr = '';
+              exprHoldStartMs = 0;
 
-          const ox = cx * webcamOverlay.width;
-          const oy = cy * webcamOverlay.height;
-          webcamOverlayCtx.strokeStyle = '#34d399';
-          webcamOverlayCtx.lineWidth = 2;
-          webcamOverlayCtx.beginPath();
-          webcamOverlayCtx.arc(ox, oy, 9, 0, Math.PI * 2);
-          webcamOverlayCtx.stroke();
+              const exprTag =
+                expression === 'joy'
+                  ? 'Alegre'
+                  : expression === 'sadness'
+                    ? 'Triste'
+                    : expression === 'surprise'
+                      ? 'Surpreso'
+                      : expression === 'smile' || smileAvg > 0.55
+                        ? 'Sorrindo'
+                        : 'Presente';
+              const visitorPrefix = currentVisitor?.name ? `${currentVisitor.name} • ` : '';
+              setPipLabelCached(audience === 'child' ? 'child' : 'adult', `${visitorPrefix}${exprTag}`);
+              sendGaze(nx, ny, true, 'webcam');
 
-          // Classify facial expressions (alegria/felicidade, sorriso, tristeza, surpresa)
-          const { expression, smileAvg } = classifyFaceExpression(blendshapes);
-          if (tsMs - lastSmileSentMs > 100) {
-            lastSmileSentMs = tsMs;
-            sendWsJson({ type: 'smile', level: smileAvg > 0.35 ? Math.min(1, (smileAvg - 0.3) * 1.6) : 0 });
-          }
-
-          if (currentVisitor && !expression && swapMismatchFrames === 0 && tsMs - lastDescriptorRefreshMs > 2200) {
-            const sampleDesc = computeFaceDescriptor(landmarks);
-            const sampleApp = extractFaceAppearance(landmarks);
-            if ((sampleDesc || sampleApp) && isSameForegroundPerson({ descriptor: sampleDesc, appearance: sampleApp }, currentVisitor)) {
-              if (sampleDesc) {
-                currentVisitor.descriptor = updateRunningDescriptor(currentVisitor.descriptor, sampleDesc, 0.1);
-              }
-              if (sampleApp) {
-                currentVisitor.appearance = updateRunningAppearance(currentVisitor.appearance, sampleApp, 0.1);
-                currentVisitor.appearances = addAppearanceTemplate(currentVisitor.appearances, sampleApp, 5);
-              }
-              lastDescriptorRefreshMs = tsMs;
-            }
-          }
-
-          // Passive facial smiles are mirrored visually via WebSocket above,
-          // without triggering unsolicited spoken compliments in the exhibition booth.
-          candidateExpr = '';
-          exprHoldStartMs = 0;
-
-          const exprTag =
-            expression === 'joy'
-              ? 'Alegre'
-              : expression === 'sadness'
-                ? 'Triste'
-                : expression === 'surprise'
-                  ? 'Surpreso'
-                  : expression === 'smile' || smileAvg > 0.55
-                    ? 'Sorrindo'
-                    : 'Presente';
-          const visitorPrefix = currentVisitor?.name ? `${currentVisitor.name} • ` : '';
-          pipLabel.innerHTML = withIcon(
-            audience === 'child' ? 'child' : 'adult',
-            `${visitorPrefix}${exprTag}`,
-            'sb-icon-sm',
-          );
-          sendGaze(nx, ny, true, 'webcam');
-
-          const headGest = detectHeadGestureFromLandmarks(landmarks, tsMs);
-          if (headGest) {
-            handleConfirmedGesture(headGest);
-          }
-        } else {
-          latestFaceLandmarks = null;
-          headMotionHistory.length = 0;
-          stableFaceFrames = 0;
-          candidateExpr = '';
-          exprHoldStartMs = 0;
-          if (!busy && !speaking && !userSpeaking && !pttHolding && !scribeTranscribing) {
-            if (!faceMissingSinceMs) faceMissingSinceMs = Date.now();
-            else if (Date.now() - faceMissingSinceMs > 4500 && (visitorGreeted || currentVisitor)) {
-              clearDepartedVisitorState();
-            }
-          }
-          pipLabel.textContent = 'Aguardando visitante...';
-          sendGaze(0, 0, false, 'webcam');
-        }
-
-        // Run hand gesture recognizer at ~8 Hz
-        if (gestureRecognizer && tsMs - lastGestureRunMs > 120) {
-          lastGestureRunMs = tsMs;
-          const gRes = gestureRecognizer.recognizeForVideo(webcamVideo, tsMs);
-          const topGesture = gRes?.gestures?.[0]?.[0];
-          const topRaw = topGesture?.categoryName || '';
-          const topScore = Number(topGesture?.score || 0);
-          const minScore = topRaw === 'Thumb_Down' ? 0.78 : 0.72;
-          const mapped = topScore >= minScore ? mapMediaPipeGesture(topRaw) : '';
-          if (mapped && !busy && !speaking && !userSpeaking) {
-            if (candidateGesture === mapped) {
-              candidateGestureFrames += 1;
-              if (candidateGestureFrames >= 4) {
-                candidateGestureFrames = 0;
-                handleConfirmedGesture(mapped);
+              if (!quizActive && !simActive) {
+                const headGest = detectHeadGestureFromLandmarks(landmarks, tsMs);
+                if (headGest) {
+                  handleConfirmedGesture(headGest);
+                }
               }
             } else {
-              candidateGesture = mapped;
-              candidateGestureFrames = 1;
+              latestFaceLandmarks = null;
+              headMotionHistory.length = 0;
+              stableFaceFrames = 0;
+              candidateExpr = '';
+              exprHoldStartMs = 0;
+              if (!quizActive && !simActive && !busy && !speaking && !userSpeaking && !pttHolding && !scribeTranscribing) {
+                if (!faceMissingSinceMs) faceMissingSinceMs = Date.now();
+                else if (Date.now() - faceMissingSinceMs > 8000 && (visitorGreeted || currentVisitor)) {
+                  clearDepartedVisitorState();
+                }
+              }
+              setPipLabelCached('', 'Aguardando visitante...');
+              sendGaze(0, 0, false, 'webcam');
             }
-          } else {
-            candidateGesture = '';
-            candidateGestureFrames = 0;
+          } else if (shouldRunGesture) {
+            // Run hand gesture recognizer on alternating ticks (~4 Hz) so CPU/WASM never spikes
+            lastGestureRunMs = tsMs;
+            const gRes = gestureRecognizer.recognizeForVideo(webcamVideo, tsMs);
+            consecutiveCamErrors = 0;
+            const topGesture = gRes?.gestures?.[0]?.[0];
+            const topRaw = topGesture?.categoryName || '';
+            const topScore = Number(topGesture?.score || 0);
+            const minScore = topRaw === 'Thumb_Down' ? 0.78 : 0.72;
+            const mapped = topScore >= minScore ? mapMediaPipeGesture(topRaw) : '';
+            if (mapped && !busy && !speaking && !userSpeaking) {
+              if (candidateGesture === mapped) {
+                candidateGestureFrames += 1;
+                if (candidateGestureFrames >= 3) {
+                  candidateGestureFrames = 0;
+                  handleConfirmedGesture(mapped);
+                }
+              } else {
+                candidateGesture = mapped;
+                candidateGestureFrames = 1;
+              }
+            } else {
+              candidateGesture = '';
+              candidateGestureFrames = 0;
+            }
           }
         }
+      } catch (loopErr) {
+        consecutiveCamErrors += 1;
+        console.warn('[camera detectLoop]', loopErr);
+        if (consecutiveCamErrors >= 5 && !visionRecovering) {
+          visionRecovering = true;
+          consecutiveCamErrors = 0;
+          reportClientEvent('camera_loop_error', { message: String(loopErr?.message || loopErr) }, 'warn');
+          disposeVisionModels();
+          void ensureVisionModels({ forceCpu: true })
+            .catch((reErr) => {
+              reportClientEvent('camera_recover_failed', { message: String(reErr?.message || reErr) }, 'error');
+            })
+            .finally(() => {
+              visionRecovering = false;
+            });
+        }
+      } finally {
+        if (cameraActive) {
+          webcamLoopId = requestAnimationFrame(detectLoop);
+        }
       }
-      webcamLoopId = requestAnimationFrame(detectLoop);
     };
     webcamLoopId = requestAnimationFrame(detectLoop);
   } catch (camErr) {
@@ -1635,6 +1802,8 @@ async function toggleWebcam() {
     cameraBtn.innerHTML = withIcon('cameraOff', 'Câmera: OFF');
     transcriptText.textContent = 'Não foi possível acessar a câmera. Você pode continuar conversando digitando ou usando o microfone!';
     reportClientEvent('camera_error', { message: String(camErr?.message || camErr) }, 'error');
+  } finally {
+    cameraToggling = false;
   }
 }
 
@@ -2356,15 +2525,24 @@ interruptBtn.addEventListener('click', async () => {
   }
 });
 
+function setQuizOptionsDisabled(disabled) {
+  if (!quizOptionsEl) return;
+  for (const b of quizOptionsEl.querySelectorAll('button')) {
+    b.disabled = Boolean(disabled);
+  }
+}
+
 function renderQuizPanel(payload) {
   if (!quizPanel) return;
   if (!payload || !payload.active) {
     quizActive = false;
+    activeQuizQuestionId = '';
     quizPanel.classList.add('hidden');
     if (quizBtn) quizBtn.classList.remove('active');
     return;
   }
   quizActive = true;
+  activeQuizQuestionId = String(payload.questionId || '');
   setSimulatorOpen(false);
   if (attractPill) attractPill.classList.add('hidden');
   quizPanel.classList.remove('hidden');
@@ -2404,13 +2582,14 @@ function renderQuizPanel(payload) {
       btn.innerHTML = `<span class="quiz-opt-key">${opt.key}</span><span>${opt.label}</span>`;
       btn.addEventListener('click', () => {
         if (busy) return;
-        for (const b of quizOptionsEl.querySelectorAll('button')) b.disabled = true;
+        setQuizOptionsDisabled(true);
         const spokenAnswer = opt.key === 'V' || opt.key === 'F' ? opt.label : `Opção ${opt.key}: ${opt.label}`;
         void runTurn({
           userMessage: spokenAnswer,
           mode: 'chat',
           quizAction: 'answer',
           quizAnswerKey: opt.key,
+          quizQuestionId: activeQuizQuestionId,
         });
       });
       quizOptionsEl.appendChild(btn);
@@ -2528,7 +2707,8 @@ if (simAskBtn) {
 
 updateSimulatorUi();
 
-// --- Booth Idle Attract Mode (waves gently on TV when corridor is quiet) ---
+// --- Booth Idle Attract Mode + 8h+ Kiosk Self-Healing (proactive WS recycle & idle auto-reload) ---
+let kioskReloadScheduled = false;
 setInterval(() => {
   if (!liveMode || !ws || ws.readyState !== WebSocket.OPEN) {
     if (attractPill) attractPill.classList.add('hidden');
@@ -2537,7 +2717,9 @@ setInterval(() => {
   const now = Date.now();
   const lastActivity = Math.max(liveStartedAtMs, lastUserInteractionMs, lastSpeakEndedMs);
   const idleMs = now - lastActivity;
-  const shouldAttract = idleMs >= 90000 && !busy && !speaking && !userSpeaking && !quizActive && !simActive;
+  const completelyIdle =
+    !busy && !speaking && !userSpeaking && !pttHolding && !scribeTranscribing && !quizActive && !simActive;
+  const shouldAttract = idleMs >= 90000 && completelyIdle;
   if (attractPill) {
     attractPill.classList.toggle('hidden', !shouldAttract);
   }
@@ -2545,18 +2727,71 @@ setInterval(() => {
     lastAttractWaveMs = now;
     sendWsJson({ type: 'reaction', kind: 'wave', strength: 1.0, duration: 2.6 });
   }
+
+  // Keep continuous mic AudioContext awake across multi-hour runs
+  if (!pttMode && !micPaused && completelyIdle && micAudioCtx?.state === 'suspended') {
+    void micAudioCtx.resume().catch(() => {});
+  }
+
+  // Proactive silent WS recycle before Modal's ~9 min proxy cutoff (only when completely idle)
+  if (wsConnectedAtMs > 0 && now - wsConnectedAtMs >= 7 * 60_000 && completelyIdle && idleMs >= 15_000) {
+    try {
+      ws.close(4000, 'proactive_recycle');
+    } catch {
+      // ignore
+    }
+    return;
+  }
+
+  // Silent self-healing reload during idle gaps to keep Chrome heap/WebGL/WASM fresh across 8+ hour shifts
+  const uptimeMs = now - PAGE_BOOT_MS;
+  const heapBytes = performance?.memory?.usedJSHeapSize || 0;
+  const needsMaintenanceReload = uptimeMs >= 50 * 60_000 || heapBytes > 350 * 1024 * 1024;
+  if (!kioskReloadScheduled && completelyIdle && idleMs >= 120_000 && needsMaintenanceReload) {
+    kioskReloadScheduled = true;
+    try {
+      const url = new URL(window.location.href);
+      if (stageEl.classList.contains('expanded') || url.searchParams.get('kiosk') === '1') {
+        url.searchParams.set('kiosk', '1');
+      }
+      if (cameraActive) {
+        url.searchParams.set('camera', '1');
+      }
+      url.searchParams.set('mic', pttMode ? 'ptt' : 'continuous');
+      window.history.replaceState(null, '', url.toString());
+    } catch {
+      // ignore URL update issues
+    }
+    reportClientEvent(
+      'auto_kiosk_reload',
+      { uptimeMin: Math.round(uptimeMs / 60_000), heapMb: Math.round(heapBytes / (1024 * 1024)) },
+      'info',
+    );
+    setTimeout(() => {
+      window.location.reload();
+    }, 350);
+  }
 }, 5000);
 
-async function runTurn({ userMessage = '', mode = 'chat', gesture = '', quizAction = '', quizAnswerKey = '' } = {}) {
+async function runTurn({
+  userMessage = '',
+  mode = 'chat',
+  gesture = '',
+  quizAction = '',
+  quizAnswerKey = '',
+  quizQuestionId = '',
+} = {}) {
   if (busy) return;
   busy = true;
   sendBtn.disabled = true;
+  const quizQidAtStart = activeQuizQuestionId;
   if (!liveMode || liveConnectPromise) {
     try {
       await startLive({ greet: false });
     } catch {
       busy = false;
       sendBtn.disabled = false;
+      if (quizActive && activeQuizQuestionId === quizQidAtStart) setQuizOptionsDisabled(false);
       return;
     }
   }
@@ -2573,7 +2808,8 @@ async function runTurn({ userMessage = '', mode = 'chat', gesture = '', quizActi
       /\b(?:(?:eu\s+)?n[aã]o\s+sou\s+(?:a|o)\s+[\wÀ-ÿ]+|n[aã]o\s+[eé]\s+(?:mais\s+)?(?:a|o)\s+[\wÀ-ÿ]+|trocou\s+de\s+pessoa|sou\s+outra\s+pessoa|saiu\s+da\s+frente)\b/i.test(
         userMessage,
       );
-    const detectedName = extractVisitorName(userMessage, awaitingVisitorName);
+    const inQuizTurn = quizActive || Boolean(quizAction);
+    const detectedName = inQuizTurn ? '' : extractVisitorName(userMessage, awaitingVisitorName);
     if (negatedOldPerson) {
       saveVisitorProfiles();
       const freshDesc = latestFaceLandmarks ? computeFaceDescriptor(latestFaceLandmarks) : null;
@@ -2657,6 +2893,18 @@ async function runTurn({ userMessage = '', mode = 'chat', gesture = '', quizActi
   }
 
   activeAbort = new AbortController();
+  let askTimeoutReason = '';
+  let askWatchdog = setTimeout(() => {
+    askTimeoutReason = 'timeout_initial';
+    activeAbort?.abort();
+  }, 25000);
+  const bumpAskWatchdog = () => {
+    if (askWatchdog) clearTimeout(askWatchdog);
+    askWatchdog = setTimeout(() => {
+      askTimeoutReason = 'timeout_stream_stall';
+      activeAbort?.abort();
+    }, 15000);
+  };
   try {
     const res = await fetch('/api/ask', {
       method: 'POST',
@@ -2674,6 +2922,7 @@ async function runTurn({ userMessage = '', mode = 'chat', gesture = '', quizActi
         directWs: Boolean(ws && ws.readyState === WebSocket.OPEN),
         quizAction,
         quizAnswerKey,
+        quizQuestionId,
         cameraActive,
         sceneSummary: latestSceneSummary,
         cameraSnapshotBase64: liveSnapshotBase64,
@@ -2682,6 +2931,7 @@ async function runTurn({ userMessage = '', mode = 'chat', gesture = '', quizActi
       signal: activeAbort.signal,
     });
     if (!res.ok || !res.body) throw new Error('Instabilidade na conexão. Tente novamente.');
+    bumpAskWatchdog();
 
     const reader = res.body.getReader();
     const dec = new TextDecoder();
@@ -2691,6 +2941,7 @@ async function runTurn({ userMessage = '', mode = 'chat', gesture = '', quizActi
     while (true) {
       const { value, done } = await reader.read();
       if (done) break;
+      bumpAskWatchdog();
       buf += dec.decode(value, { stream: true });
       const blocks = buf.split('\n\n');
       buf = blocks.pop() || '';
@@ -2764,15 +3015,22 @@ async function runTurn({ userMessage = '', mode = 'chat', gesture = '', quizActi
       }
     }
   } catch (err) {
-    if (err.name !== 'AbortError') {
+    if (err.name !== 'AbortError' || askTimeoutReason) {
       transcriptText.textContent = 'Desculpe, não consegui responder agora. Tente perguntar novamente.';
       setUiState('error', 'Instabilidade');
-      reportClientEvent('ask_error', { mode, message: String(err?.message || err) }, 'error');
+      reportClientEvent('ask_error', { mode, message: askTimeoutReason || String(err?.message || err) }, 'error');
     }
   } finally {
+    if (askWatchdog) {
+      clearTimeout(askWatchdog);
+      askWatchdog = null;
+    }
     busy = false;
     sendBtn.disabled = false;
     activeAbort = null;
+    if (quizActive && activeQuizQuestionId === quizQidAtStart) {
+      setQuizOptionsDisabled(false);
+    }
     if (liveMode && !speaking && !activeAudio && audioQueue.length === 0) {
       setUiState('ready', 'Ao vivo');
       scheduleMicRestart(480);

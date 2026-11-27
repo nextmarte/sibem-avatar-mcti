@@ -376,7 +376,10 @@ function matchUserQuizAnswer(question, userMessage = '', quizAnswerKey = '') {
   return bestHits > 0 ? bestKey : null;
 }
 
-function stepInteractiveQuiz(sessionId, { userMessage = '', history = [], quizAction = '', quizAnswerKey = '' } = {}) {
+function stepInteractiveQuiz(
+  sessionId,
+  { userMessage = '', history = [], quizAction = '', quizAnswerKey = '', quizQuestionId = '' } = {},
+) {
   const st = getOrCreateQuizSession(sessionId);
   const qNorm = normalizePtText(userMessage);
   const wantsExit =
@@ -384,9 +387,13 @@ function stepInteractiveQuiz(sessionId, { userMessage = '', history = [], quizAc
     /\b(sair do quiz|parar o quiz|chega de quiz|nao quero mais quiz|encerrar quiz|fechar quiz)\b/.test(qNorm);
 
   if (wantsExit) {
+    const finalStars = st.stars;
+    const finalRound = st.round;
     st.active = false;
     st.currentQuestion = null;
-    return { active: false, exited: true, stars: st.stars, round: st.round };
+    st.stars = 0;
+    st.round = 0;
+    return { active: false, exited: true, stars: finalStars, round: finalRound };
   }
 
   const wantsStartOrContinue =
@@ -417,6 +424,17 @@ function stepInteractiveQuiz(sessionId, { userMessage = '', history = [], quizAc
   // ("Verdadeiro", "Falso", "A", "B", "C", option text, or "Pular") so screen ALWAYS advances reliably!
   let lastResult = null;
   if (st.active && st.currentQuestion && !isSkip && quizAction !== 'start') {
+    if (quizAction === 'answer' && quizQuestionId && st.currentQuestion.id !== quizQuestionId) {
+      // Stale click from a previous question after SSE hiccup -> re-sync UI cleanly without grading wrong question
+      return {
+        active: true,
+        needsAnswer: true,
+        currentQuestion: st.currentQuestion,
+        stars: st.stars,
+        round: st.round,
+        lastResult: null,
+      };
+    }
     const chosenKey = matchUserQuizAnswer(st.currentQuestion, userMessage, quizAnswerKey);
     if (chosenKey) {
       const wasCorrect = chosenKey === st.currentQuestion.correctKey;
@@ -1935,6 +1953,7 @@ app.post('/api/ask', async (req, res) => {
     directWs = false,
     quizAction = '',
     quizAnswerKey = '',
+    quizQuestionId = '',
     cameraActive = false,
     sceneSummary = '',
     cameraSnapshotBase64 = '',
@@ -1948,11 +1967,16 @@ app.post('/api/ask', async (req, res) => {
   res.socket?.setNoDelay?.(true);
   res.flushHeaders?.();
 
+  let aborted = false;
   const sendEvent = (event, data) => {
-    res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+    if (aborted || res.writableEnded) return;
+    try {
+      res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+    } catch {
+      aborted = true;
+    }
   };
 
-  let aborted = false;
   res.on('close', () => {
     if (!res.writableEnded) aborted = true;
   });
@@ -2012,6 +2036,7 @@ app.post('/api/ask', async (req, res) => {
             history,
             quizAction: String(quizAction || ''),
             quizAnswerKey: String(quizAnswerKey || ''),
+            quizQuestionId: String(quizQuestionId || ''),
           })
         : null;
 
@@ -2408,7 +2433,7 @@ app.post('/api/ask', async (req, res) => {
   } finally {
     turnLog.totalMs = Date.now() - startedAt;
     appendInteractionLog(turnLog);
-    res.end();
+    if (!res.writableEnded) res.end();
   }
 });
 

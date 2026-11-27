@@ -5,7 +5,7 @@ import urllib.request
 from pathlib import Path
 
 PROJ = Path(__file__).resolve().parent.parent
-MODAL_BIN = Path(r"C:\Users\nextm\.gemini\antigravity\scratch\talking-avatar-openspline\.venv\Scripts\modal.exe")
+MODAL_BIN = PROJ / ".venv" / "Scripts" / "modal.exe"
 
 
 def main():

@@ -1,4 +1,5 @@
 import os
+import gc
 import sys
 import io
 import time
@@ -313,6 +314,18 @@ class SessionState:
         self.active_clip: str = "explain"
         self.speak_pool_idx: int = 0
 
+    def cancel_and_rotate_speech(self) -> threading.Event:
+        """Invalidate any in-flight speech generation with its own isolated Event so old bg threads die cleanly."""
+        self.speech_gen += 1
+        self.active_speech_cancel.set()
+        self.active_speech_cancel = threading.Event()
+        while not self.speech_queue.empty():
+            try:
+                self.speech_queue.get_nowait()
+            except queue.Empty:
+                break
+        return self.active_speech_cancel
+
     def queue_gesture(self, kind: str):
         mapped = REACTION_TO_GESTURE_CLIP.get(str(kind or "").strip().lower())
         if mapped:
@@ -576,6 +589,7 @@ class SibemGazeEngine:
             "emo": emo or "warm",
             "done": not needs_more,
             "lock": threading.Lock(),
+            "cancel_event": cancel_event,
         }
 
         if needs_more:
@@ -897,18 +911,12 @@ def post_avatar(avatar_id: str):
 def _clear_session_speech(entry: dict):
     target_sess = entry["sess"]
     raw_q = entry["raw_speak_queue"]
-    target_sess.speech_gen += 1
-    target_sess.active_speech_cancel.set()
+    target_sess.cancel_and_rotate_speech()
     while not raw_q.empty():
         try:
             raw_q.get_nowait()
             raw_q.task_done()
         except asyncio.QueueEmpty:
-            break
-    while not target_sess.speech_queue.empty():
-        try:
-            target_sess.speech_queue.get_nowait()
-        except queue.Empty:
             break
 
 
@@ -921,11 +929,11 @@ def post_speak(payload: SpeakPayload):
         if not entry:
             return {"ok": True, "routed": False, "sessionId": payload.sessionId}
         target_sess = entry["sess"]
-        target_sess.active_speech_cancel.clear()
         gen = target_sess.speech_gen
+        cancel_ev = target_sess.active_speech_cancel
         entry["loop"].call_soon_threadsafe(
             entry["raw_speak_queue"].put_nowait,
-            (payload.audioBase64, payload.speechId, gen, payload.emo),
+            (payload.audioBase64, payload.speechId, gen, payload.emo, cancel_ev),
         )
         return {"ok": True, "routed": True, "sessionId": payload.sessionId}
     audio_bytes = base64.b64decode(payload.audioBase64)
@@ -970,7 +978,7 @@ async def ws_stream(websocket: WebSocket):
     session_id = websocket.query_params.get("sessionId") or ""
     sess = SessionState()
     stop_flag = asyncio.Event()
-    raw_speak_queue: asyncio.Queue[tuple[str, Optional[str], int, Optional[str]]] = asyncio.Queue()
+    raw_speak_queue: asyncio.Queue[tuple[str, Optional[str], int, Optional[str], threading.Event]] = asyncio.Queue()
     session_entry = {"sess": sess, "loop": asyncio.get_running_loop(), "raw_speak_queue": raw_speak_queue}
     if session_id:
         ACTIVE_SESSIONS[session_id] = session_entry
@@ -990,9 +998,9 @@ async def ws_stream(websocket: WebSocket):
     async def speak_worker_loop():
         while not stop_flag.is_set():
             try:
-                audio_b64, speech_id, gen, emo = await raw_speak_queue.get()
+                audio_b64, speech_id, gen, emo, cancel_ev = await raw_speak_queue.get()
                 try:
-                    if stop_flag.is_set() or gen != sess.speech_gen or sess.active_speech_cancel.is_set():
+                    if stop_flag.is_set() or gen != sess.speech_gen or cancel_ev.is_set():
                         continue
                     audio_bytes = base64.b64decode(audio_b64)
                     job = await asyncio.to_thread(
@@ -1000,9 +1008,9 @@ async def ws_stream(websocket: WebSocket):
                         audio_bytes,
                         speech_id,
                         emo,
-                        sess.active_speech_cancel,
+                        cancel_ev,
                     )
-                    if not stop_flag.is_set() and gen == sess.speech_gen and not sess.active_speech_cancel.is_set():
+                    if not stop_flag.is_set() and gen == sess.speech_gen and not cancel_ev.is_set():
                         sess.speech_queue.put(job)
                 except Exception as exc:
                     print(f"[ws_stream speak error] {exc}")
@@ -1037,24 +1045,20 @@ async def ws_stream(websocket: WebSocket):
                 elif mtype == "reset_gaze":
                     sess.gaze.reset()
                 elif mtype == "interrupt":
-                    sess.speech_gen += 1
-                    sess.active_speech_cancel.set()
+                    sess.cancel_and_rotate_speech()
                     while not raw_speak_queue.empty():
                         try:
                             raw_speak_queue.get_nowait()
                             raw_speak_queue.task_done()
                         except asyncio.QueueEmpty:
                             break
-                    while not sess.speech_queue.empty():
-                        try:
-                            sess.speech_queue.get_nowait()
-                        except queue.Empty:
-                            break
                 elif mtype == "speak":
                     audio_b64 = msg.get("audioBase64") or ""
                     if audio_b64:
-                        sess.active_speech_cancel.clear()
-                        await raw_speak_queue.put((audio_b64, msg.get("speechId"), sess.speech_gen, msg.get("emo")))
+                        cancel_ev = sess.active_speech_cancel
+                        await raw_speak_queue.put(
+                            (audio_b64, msg.get("speechId"), sess.speech_gen, msg.get("emo"), cancel_ev)
+                        )
         except (WebSocketDisconnect, Exception):
             stop_flag.set()
 
@@ -1062,8 +1066,10 @@ async def ws_stream(websocket: WebSocket):
         active_job = None
         speech_t0 = 0.0
         lipsync_lead_sec = float(os.environ.get("LIPSYNC_LEAD_SEC", "0.10"))
+        idle_fps_target = float(os.environ.get("IDLE_FPS_TARGET", "12.0"))
         last_gaze_ack = 0.0
         last_loop_t = time.perf_counter()
+        slow_send_streak = 0
         # Seamless anchor-frame multi-gesture state machine:
         # Every clip starts & ends at frame 0 (hands clasped cleanly on the desk).
         # Mode: "rest" (gentle breathing on explain rest window) | "playing_clip" (one full gesture 0 -> N-1)
@@ -1083,17 +1089,21 @@ async def ws_stream(websocket: WebSocket):
                 # Check if a new speech job arrived when idle (pull before gesture decision so speaking starts gesturing immediately)
                 if active_job is None and not sess.speech_queue.empty():
                     try:
-                        active_job = sess.speech_queue.get_nowait()
-                        sess.active_speech_cancel.clear()
-                        speech_t0 = frame_t0
-                        pending_speech_start = {
-                            "type": "speech_start",
-                            "speechId": active_job["speechId"],
-                            "durationSec": active_job["durationSec"],
-                            "audioBase64": active_job["audioBase64"],
-                            "emo": active_job.get("emo", "warm"),
-                            "mime": "audio/mpeg",
-                        }
+                        cand_job = sess.speech_queue.get_nowait()
+                        cand_cancel = cand_job.get("cancel_event")
+                        if cand_cancel is not None and cand_cancel.is_set():
+                            active_job = None
+                        else:
+                            active_job = cand_job
+                            speech_t0 = frame_t0
+                            pending_speech_start = {
+                                "type": "speech_start",
+                                "speechId": active_job["speechId"],
+                                "durationSec": active_job["durationSec"],
+                                "audioBase64": active_job["audioBase64"],
+                                "emo": active_job.get("emo", "warm"),
+                                "mime": "audio/mpeg",
+                            }
                     except queue.Empty:
                         active_job = None
 
@@ -1178,9 +1188,12 @@ async def ws_stream(websocket: WebSocket):
                 react = sess.reaction.step(frame_t0)
 
                 if active_job is not None:
-                    if sess.active_speech_cancel.is_set():
+                    job_cancel = active_job.get("cancel_event")
+                    is_cancelled = (job_cancel.is_set() if job_cancel is not None else False) or sess.active_speech_cancel.is_set()
+                    if is_cancelled:
                         sid = active_job["speechId"]
                         active_job = None
+                        pending_speech_start = None
                         await websocket.send_json({"type": "speech_end", "speechId": sid, "interrupted": True})
                         jpg = await asyncio.to_thread(
                             engine._render_one_frame, None, None, gp, frame_t0, 1.0, react, sess.blink, src_fidx, render_clip
@@ -1207,8 +1220,11 @@ async def ws_stream(websocket: WebSocket):
                             await websocket.send_json({"type": "speech_end", "speechId": sid, "interrupted": False, "chained": has_next})
                             if has_next:
                                 try:
-                                    active_job = sess.speech_queue.get_nowait()
-                                    sess.active_speech_cancel.clear()
+                                    cand_job = sess.speech_queue.get_nowait()
+                                    cand_cancel = cand_job.get("cancel_event")
+                                    if cand_cancel is not None and cand_cancel.is_set():
+                                        raise queue.Empty()
+                                    active_job = cand_job
                                     speech_t0 = time.perf_counter()
                                     pending_speech_start = {
                                         "type": "speech_start",
@@ -1271,7 +1287,22 @@ async def ws_stream(websocket: WebSocket):
                         engine._render_one_frame, None, None, gp, frame_t0, 1.0, react, sess.blink, src_fidx, render_clip
                     )
 
-                await websocket.send_bytes(jpg)
+                send_timeout = 1.5 if pending_speech_start is not None else 0.35
+                try:
+                    await asyncio.wait_for(websocket.send_bytes(jpg), timeout=send_timeout)
+                    slow_send_streak = 0
+                except asyncio.TimeoutError:
+                    slow_send_streak += 1
+                    if pending_speech_start is not None:
+                        speech_t0 = time.perf_counter()
+                        await asyncio.wait_for(websocket.send_json(pending_speech_start), timeout=2.0)
+                    if slow_send_streak >= 12:
+                        print(f"[ws_stream] Backpressure timeout ({slow_send_streak} frames), closing socket cleanly.")
+                        stop_flag.set()
+                        break
+                    await asyncio.sleep(0.05)
+                    continue
+
                 if pending_speech_start is not None:
                     # Send speech_start right after the first mouth-open frame is already on the wire
                     # so lips and voice start tightly synchronized with zero lip lag.
@@ -1295,12 +1326,14 @@ async def ws_stream(websocket: WebSocket):
                     )
 
                 dt = time.perf_counter() - frame_t0
-                target_fps = engine.fps_target if active_job is not None else min(engine.fps_target, 20.0)
+                target_fps = engine.fps_target if active_job is not None else min(engine.fps_target, idle_fps_target)
                 sleep_for = max(0.002, (1.0 / target_fps) - dt)
                 await asyncio.sleep(sleep_for)
+            except (WebSocketDisconnect, RuntimeError, asyncio.CancelledError):
+                stop_flag.set()
+                break
             except Exception as exc:
-                import traceback
-                traceback.print_exc()
+                print(f"[ws_stream tx error] {exc}")
                 stop_flag.set()
                 break
 
@@ -1310,11 +1343,18 @@ async def ws_stream(websocket: WebSocket):
     try:
         await stop_flag.wait()
     finally:
+        sess.cancel_and_rotate_speech()
         if session_id and ACTIVE_SESSIONS.get(session_id) is session_entry:
             ACTIVE_SESSIONS.pop(session_id, None)
         speak_task.cancel()
         rx_task.cancel()
         tx_task.cancel()
+        if not ACTIVE_SESSIONS and torch.cuda.is_available():
+            try:
+                gc.collect()
+                torch.cuda.empty_cache()
+            except Exception:
+                pass
 
 
 if __name__ == "__main__":

@@ -35,6 +35,10 @@ const NOT_NAMES = new Set([
   'foda', 'caramba', 'nossa', 'uau', 'ei', 'opa', 'eae', 'tchau', 'ate', 'até', 'obg',
   'este', 'esta', 'esse', 'essa', 'aquele', 'aquela', 'algo', 'alguem', 'alguém', 'ninguem', 'ninguém',
   'todo', 'toda', 'outro', 'outra', 'mesmo', 'mesma', 'snct', 'trl', 'formpd', 'programacao', 'programação',
+  'tiranossauro', 'rex', 'estegossauro', 'dinossauro', 'dinossauros', 'baleia', 'sirius', 'lidar',
+  'polvo', 'formiga', 'venus', 'vênus', 'terra', 'oceano', 'oceanos', 'vulcao', 'vulcão',
+  'vulcoes', 'vulcões', 'urna', 'eletronica', 'eletrônica', 'microondas', 'penicilina', 'soro', 'cobra', 'cobras',
+  'humano', 'humanos', 'seres', 'estrela', 'estrelas', 'vento', 'chuva', 'agua', 'água', 'gelo', 'som',
 ]);
 
 const NAME_PREPOSITIONS = new Set(['da', 'de', 'di', 'do', 'das', 'dos', 'e']);

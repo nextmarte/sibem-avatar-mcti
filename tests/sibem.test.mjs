@@ -87,6 +87,8 @@ test('visitor name & gender extraction handles compound names, corrections, and 
   assert.equal(extractVisitorName('Eu não lembro', true), '');
   assert.equal(extractVisitorName('Verdadeiro', true), '');
   assert.equal(extractVisitorName('Vamos jogar quiz', true), '');
+  assert.equal(extractVisitorName('Tiranossauro Rex', true), '');
+  assert.equal(extractVisitorName('Tiranossauro Rex. Não, aí era estegossauro, ser humano e os dois.', true), '');
   assert.equal(extractVisitorName('Valéria', true), 'Valéria');
   assert.equal(extractVisitorName('Pedra di Lua', true), 'Pedra di Lua');
   assert.equal(inferGenderFromTextOrName('Eu sou Valéria', 'Valéria'), 'female');
