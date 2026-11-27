@@ -202,7 +202,125 @@ function loadQuizBank() {
 }
 
 const QUIZ_BANK = loadQuizBank();
-const sessionQuizState = new Map(); // sessionId -> { active, stars, round, currentQuestion, usedIds, lastCategory, updatedAt }
+const sessionQuizState = new Map(); // sessionId -> { active, runId, stars, round, answered, playerName, lastFinishedRun, currentQuestion, usedIds, lastCategory, updatedAt }
+
+// --- Daily SNCT Quiz Ranking (persisted in LOG_DIR / Modal Volume per Brasília date) ---
+let dailyRankingCache = { dateBr: '', entries: [] };
+
+function sanitizePlayerName(raw) {
+  return String(raw || '')
+    .replace(/[<>]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 28);
+}
+
+function getDailyRankingPath(dateBr) {
+  return path.join(LOG_DIR, `quiz-ranking-${dateBr}.json`);
+}
+
+function sortRankingEntries(entries) {
+  return [...entries].sort((a, b) => {
+    if (b.stars !== a.stars) return b.stars - a.stars;
+    if ((b.accuracy || 0) !== (a.accuracy || 0)) return (b.accuracy || 0) - (a.accuracy || 0);
+    if ((a.answered || 999) !== (b.answered || 999)) return (a.answered || 999) - (b.answered || 999);
+    return String(a.updatedAt || '').localeCompare(String(b.updatedAt || ''));
+  });
+}
+
+function getDailyRankingEntries(dateBr = getBrDateString()) {
+  if (dailyRankingCache.dateBr === dateBr) {
+    return dailyRankingCache.entries;
+  }
+  let loaded = [];
+  try {
+    const raw = fsSync.readFileSync(getDailyRankingPath(dateBr), 'utf8');
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed?.entries)) {
+      loaded = parsed.entries.filter((e) => e && e.runId && e.name && Number(e.stars) >= 1);
+    }
+  } catch {
+    loaded = [];
+  }
+  dailyRankingCache = { dateBr, entries: sortRankingEntries(loaded).slice(0, 50) };
+  return dailyRankingCache.entries;
+}
+
+function persistDailyRankingAsync(dateBr, entries) {
+  const filePath = getDailyRankingPath(dateBr);
+  const payload = JSON.stringify({ dateBr, updatedAt: getBrTimestampString(), entries }, null, 2);
+  void (async () => {
+    try {
+      if (!logDirReady) {
+        await fs.mkdir(LOG_DIR, { recursive: true });
+        logDirReady = true;
+      }
+      await fs.writeFile(filePath, payload, 'utf8');
+    } catch (err) {
+      console.warn('[quiz-ranking] write failed:', err?.message || err);
+    }
+  })();
+}
+
+function getDailyRankingPayload(runId = '', isNewRecord = false) {
+  const dateBr = getBrDateString();
+  const entries = getDailyRankingEntries(dateBr);
+  const myIdx = runId ? entries.findIndex((e) => e.runId === runId) : -1;
+  return {
+    dateBr,
+    totalPlayers: entries.length,
+    leader: entries[0] || null,
+    myRank: myIdx >= 0 ? myIdx + 1 : null,
+    myRunId: runId || '',
+    isNewRecord: Boolean(isNewRecord),
+    top: entries.slice(0, 10),
+  };
+}
+
+function upsertDailyQuizScore({ runId, name, stars, answered }) {
+  const cleanName = sanitizePlayerName(name);
+  const safeStars = Math.max(0, Math.floor(Number(stars) || 0));
+  const safeAnswered = Math.max(safeStars, Math.floor(Number(answered) || safeStars));
+  if (!runId || cleanName.length < 2 || safeStars < 1) {
+    return { savedEntry: null, isNewRecord: false, ranking: getDailyRankingPayload(runId, false) };
+  }
+  const dateBr = getBrDateString();
+  const entries = getDailyRankingEntries(dateBr);
+  const prevLeader = entries[0] || null;
+  const isNewRecord = Boolean(
+    (prevLeader && prevLeader.runId !== runId && safeStars > prevLeader.stars) ||
+      (!prevLeader && safeStars >= 3),
+  );
+
+  const now = new Date();
+  const clock = getBrasiliaClock(now);
+  const accuracy = safeAnswered > 0 ? Math.min(100, Math.round((safeStars / safeAnswered) * 100)) : 100;
+  const existingIdx = entries.findIndex((e) => e.runId === runId);
+  const nextEntry = {
+    runId,
+    name: cleanName,
+    stars: existingIdx >= 0 ? Math.max(entries[existingIdx].stars, safeStars) : safeStars,
+    answered: existingIdx >= 0 ? Math.max(entries[existingIdx].answered || 0, safeAnswered) : safeAnswered,
+    accuracy,
+    timeBr: clock.hhmm,
+    updatedAt: getBrTimestampString(now),
+  };
+  if (nextEntry.answered > 0) {
+    nextEntry.accuracy = Math.min(100, Math.round((nextEntry.stars / nextEntry.answered) * 100));
+  }
+
+  const nextList = existingIdx >= 0
+    ? entries.map((e, idx) => (idx === existingIdx ? nextEntry : e))
+    : [...entries, nextEntry];
+  const sorted = sortRankingEntries(nextList).slice(0, 50);
+  dailyRankingCache = { dateBr, entries: sorted };
+  persistDailyRankingAsync(dateBr, sorted);
+  return {
+    savedEntry: nextEntry,
+    isNewRecord,
+    ranking: getDailyRankingPayload(runId, isNewRecord),
+  };
+}
 
 function loadSnctSchedule() {
   try {
@@ -298,8 +416,12 @@ function getOrCreateQuizSession(sessionId = '') {
   if (!st) {
     st = {
       active: false,
+      runId: crypto.randomUUID().slice(0, 8),
       stars: 0,
       round: 0,
+      answered: 0,
+      playerName: '',
+      lastFinishedRun: null,
       currentQuestion: null,
       usedIds: new Set(),
       lastCategory: '',
@@ -378,9 +500,13 @@ function matchUserQuizAnswer(question, userMessage = '', quizAnswerKey = '') {
 
 function stepInteractiveQuiz(
   sessionId,
-  { userMessage = '', history = [], quizAction = '', quizAnswerKey = '', quizQuestionId = '' } = {},
+  { userMessage = '', history = [], quizAction = '', quizAnswerKey = '', quizQuestionId = '', visitorName = '' } = {},
 ) {
   const st = getOrCreateQuizSession(sessionId);
+  const cleanVisitor = sanitizePlayerName(visitorName);
+  if (cleanVisitor && !st.playerName) {
+    st.playerName = cleanVisitor;
+  }
   const qNorm = normalizePtText(userMessage);
   const wantsExit =
     quizAction === 'exit' ||
@@ -389,11 +515,33 @@ function stepInteractiveQuiz(
   if (wantsExit) {
     const finalStars = st.stars;
     const finalRound = st.round;
+    const finalAnswered = st.answered;
+    const finalRunId = st.runId;
+    if (finalStars >= 1) {
+      st.lastFinishedRun = {
+        runId: finalRunId,
+        stars: finalStars,
+        answered: finalAnswered,
+        playerName: st.playerName,
+      };
+      if (st.playerName) {
+        upsertDailyQuizScore({ runId: finalRunId, name: st.playerName, stars: finalStars, answered: finalAnswered });
+      }
+    }
     st.active = false;
     st.currentQuestion = null;
     st.stars = 0;
     st.round = 0;
-    return { active: false, exited: true, stars: finalStars, round: finalRound };
+    st.answered = 0;
+    st.playerName = '';
+    st.runId = crypto.randomUUID().slice(0, 8);
+    return {
+      active: false,
+      exited: true,
+      stars: finalStars,
+      round: finalRound,
+      ranking: getDailyRankingPayload(finalRunId, false),
+    };
   }
 
   const wantsStartOrContinue =
@@ -437,6 +585,7 @@ function stepInteractiveQuiz(
     }
     const chosenKey = matchUserQuizAnswer(st.currentQuestion, userMessage, quizAnswerKey);
     if (chosenKey) {
+      st.answered += 1;
       const wasCorrect = chosenKey === st.currentQuestion.correctKey;
       if (wasCorrect) st.stars += 1;
       const correctOpt = (st.currentQuestion.options || []).find((o) => o.key === st.currentQuestion.correctKey);
@@ -460,6 +609,7 @@ function stepInteractiveQuiz(
         stars: st.stars,
         round: st.round,
         sessionState: st,
+        ranking: getDailyRankingPayload(st.runId, false),
       };
     } else {
       // Stale/mismatched button click — keep current question cleanly on screen without desyncing
@@ -470,6 +620,7 @@ function stepInteractiveQuiz(
         stars: st.stars,
         round: st.round,
         lastResult: null,
+        ranking: getDailyRankingPayload(st.runId, false),
       };
     }
   }
@@ -478,6 +629,22 @@ function stepInteractiveQuiz(
   st.active = true;
   if (quizAction === 'start' && st.round === 0) {
     st.stars = 0;
+    st.answered = 0;
+  }
+  let rankingInfo = getDailyRankingPayload(st.runId, false);
+  if (lastResult?.wasCorrect && st.stars >= 1) {
+    if (st.playerName) {
+      rankingInfo = upsertDailyQuizScore({
+        runId: st.runId,
+        name: st.playerName,
+        stars: st.stars,
+        answered: st.answered,
+      }).ranking;
+    } else {
+      const curLeader = rankingInfo.leader;
+      const beatLeader = Boolean((curLeader && st.stars > curLeader.stars) || (!curLeader && st.stars >= 3));
+      rankingInfo = { ...rankingInfo, isNewRecord: beatLeader };
+    }
   }
   const nextQ = pickFreshQuizQuestion(st, history);
   st.currentQuestion = nextQ;
@@ -490,6 +657,9 @@ function stepInteractiveQuiz(
     currentQuestion: nextQ,
     stars: st.stars,
     round: st.round,
+    answered: st.answered,
+    playerName: st.playerName,
+    ranking: rankingInfo,
   };
 }
 
@@ -863,8 +1033,11 @@ function buildSibemMessages({
         : quizState.skipped
           ? `O visitante pulou a pergunta anterior. Placar: ${quizState.stars} estrela(s). `
           : `INÍCIO DO QUIZ (Rodada ${quizState.round}). `;
+      const recordHint = quizState.ranking?.isNewRecord
+        ? ' NOVO RECORDE DO DIA NO RANKING DA 23ª SNCT! Comemore rapidamente que essa pontuação assumiu o 1º lugar do ranking de hoje!'
+        : '';
       quizBlock =
-        ` MODO QUIZ INTERATIVO ATIVO: ${prevFeedback}` +
+        ` MODO QUIZ INTERATIVO ATIVO: ${prevFeedback}${recordHint}` +
         `NOVA PERGUNTA EXIBIDA NA TELA AGORA (FAÇA EXATAMENTE ESTA PERGUNTA SEM DAR A RESPOSTA E SEM INVENTAR OUTRA): [Tema: ${q.category}] "${q.question}". ` +
         `Formato obrigatório (no máximo 3 frases curtas): 1) comente o resultado/curiosidade da pergunta ANTERIOR; 2) leia a NOVA PERGUNTA exibida na tela exatamente como está acima.`;
     }
@@ -1573,6 +1746,47 @@ app.get('/api/admin/logs', requireLogsToken, async (req, res) => {
   res.send(chunks.join(''));
 });
 
+app.get('/api/quiz/ranking', (req, res) => {
+  const sessionId = String(req.query.sessionId || '').trim().slice(0, 64);
+  const st = sessionId ? sessionQuizState.get(sessionId) : null;
+  const activeRunId = st?.active ? st.runId : st?.lastFinishedRun?.runId || '';
+  const ranking = getDailyRankingPayload(activeRunId, false);
+  res.json({ ok: true, ...ranking });
+});
+
+app.post('/api/quiz/ranking', (req, res) => {
+  const { sessionId = '', playerName = '' } = req.body || {};
+  const cleanName = sanitizePlayerName(playerName);
+  if (cleanName.length < 2) {
+    res.status(400).json({ ok: false, error: 'Digite um nome ou apelido com pelo menos 2 letras.' });
+    return;
+  }
+  const key = String(sessionId || 'global').slice(0, 64);
+  const st = getOrCreateQuizSession(key);
+  let targetRunId = st.runId;
+  let targetStars = st.stars;
+  let targetAnswered = st.answered;
+  if (targetStars < 1 && st.lastFinishedRun?.stars >= 1) {
+    targetRunId = st.lastFinishedRun.runId;
+    targetStars = st.lastFinishedRun.stars;
+    targetAnswered = st.lastFinishedRun.answered;
+    st.lastFinishedRun.playerName = cleanName;
+  } else {
+    st.playerName = cleanName;
+  }
+  if (targetStars < 1) {
+    res.status(400).json({ ok: false, error: 'Acerte pelo menos 1 pergunta no quiz para entrar no ranking de hoje!' });
+    return;
+  }
+  const out = upsertDailyQuizScore({
+    runId: targetRunId,
+    name: cleanName,
+    stars: targetStars,
+    answered: targetAnswered,
+  });
+  res.json({ ok: true, savedEntry: out.savedEntry, isNewRecord: out.isNewRecord, ranking: out.ranking });
+});
+
 app.get('/api/knowledge/search', (req, res) => {
   const q = String(req.query.q || '').trim();
   if (!q) {
@@ -2023,10 +2237,31 @@ app.post('/api/ask', async (req, res) => {
     if (resetQuiz && sessionId) {
       const prevQuiz = sessionQuizState.get(String(sessionId).slice(0, 64));
       if (prevQuiz) {
+        if (prevQuiz.stars >= 1) {
+          prevQuiz.lastFinishedRun = {
+            runId: prevQuiz.runId,
+            stars: prevQuiz.stars,
+            answered: prevQuiz.answered,
+            playerName: prevQuiz.playerName,
+          };
+          if (prevQuiz.playerName) {
+            upsertDailyQuizScore({
+              runId: prevQuiz.runId,
+              name: prevQuiz.playerName,
+              stars: prevQuiz.stars,
+              answered: prevQuiz.answered,
+            });
+          }
+        }
         prevQuiz.active = false;
         prevQuiz.currentQuestion = null;
+        prevQuiz.stars = 0;
+        prevQuiz.round = 0;
+        prevQuiz.answered = 0;
+        prevQuiz.playerName = '';
+        prevQuiz.runId = crypto.randomUUID().slice(0, 8);
       }
-      sendEvent('quiz', { active: false, stars: 0, round: 0 });
+      sendEvent('quiz', { active: false, stars: 0, round: 0, ranking: getDailyRankingPayload('', false) });
     }
 
     const quizState =
@@ -2037,12 +2272,18 @@ app.post('/api/ask', async (req, res) => {
             quizAction: String(quizAction || ''),
             quizAnswerKey: String(quizAnswerKey || ''),
             quizQuestionId: String(quizQuestionId || ''),
+            visitorName: String(visitorName || ''),
           })
         : null;
 
     if (quizState && !quizState.voiceJudge) {
       if (quizState.exited || quizState.closedForTopic) {
-        sendEvent('quiz', { active: false, stars: quizState.stars, round: quizState.round });
+        sendEvent('quiz', {
+          active: false,
+          stars: quizState.stars,
+          round: quizState.round,
+          ranking: quizState.ranking || getDailyRankingPayload('', false),
+        });
       } else if (quizState.active && quizState.currentQuestion && !quizState.pausedForTopic) {
         sendEvent('quiz', {
           active: true,
@@ -2052,7 +2293,9 @@ app.post('/api/ask', async (req, res) => {
           options: quizState.currentQuestion.options || [],
           stars: quizState.stars,
           round: quizState.round,
+          playerName: quizState.playerName || '',
           lastResult: quizState.lastResult || null,
+          ranking: quizState.ranking || getDailyRankingPayload('', false),
         });
       }
     } else if (
@@ -2315,11 +2558,25 @@ app.post('/api/ask', async (req, res) => {
       }
       // CORRECT, WRONG, or SKIP -> advance popup cleanly to nextQ!
       let lastResult = null;
+      let rankingInfo = getDailyRankingPayload(st.runId, false);
       if (tag === 'CORRECT' || tag === 'WRONG') {
+        st.answered += 1;
         const wasCorrect = tag === 'CORRECT';
         if (wasCorrect) {
           st.stars += 1;
           quizVoiceReaction = 'thumbs_up';
+          if (st.playerName) {
+            rankingInfo = upsertDailyQuizScore({
+              runId: st.runId,
+              name: st.playerName,
+              stars: st.stars,
+              answered: st.answered,
+            }).ranking;
+          } else {
+            const curLeader = rankingInfo.leader;
+            const beatLeader = Boolean((curLeader && st.stars > curLeader.stars) || (!curLeader && st.stars >= 3));
+            rankingInfo = { ...rankingInfo, isNewRecord: beatLeader };
+          }
         }
         const correctOpt = (prevQ.options || []).find((o) => o.key === prevQ.correctKey);
         lastResult = {
@@ -2341,7 +2598,9 @@ app.post('/api/ask', async (req, res) => {
           options: nextQ.options || [],
           stars: st.stars,
           round: st.round,
+          playerName: st.playerName || '',
           lastResult,
+          ranking: rankingInfo,
         });
       }
     };

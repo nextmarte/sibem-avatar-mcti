@@ -52,8 +52,9 @@ image = (
             "CFG_PKL": "/cache/checkpoints/ditto_cfg/v0.4_hubert_cfg_pytorch.pkl",
             "DATA_ROOT": "/cache/checkpoints/ditto_pytorch",
             "DEFAULT_PORTRAIT": "/app/public/sibem.jpg",
-            "GAZE_FPS_TARGET": "24",
+            "GAZE_FPS_TARGET": "25",
             "IDLE_FPS_TARGET": "12",
+            "LIPSYNC_LEAD_SEC": "0.03",
             "STREAM_MAX_DIM": "768",
             "STREAM_JPEG_QUALITY": "82",
             "DITTO_SAMPLING_STEPS": "6",
@@ -169,7 +170,10 @@ def _start_periodic_logs_commit(log_dir: str, interval_s: float = 20.0):
                 if not root.is_dir():
                     continue
                 sig = tuple(
-                    sorted((p.name, p.stat().st_size, int(p.stat().st_mtime)) for p in root.glob("*.jsonl"))
+                    sorted(
+                        (p.name, p.stat().st_size, int(p.stat().st_mtime))
+                        for p in (*root.glob("*.jsonl"), *root.glob("*.json"))
+                    )
                 )
                 if sig and sig != last_sig:
                     logs_vol.commit()

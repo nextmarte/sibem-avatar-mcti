@@ -113,14 +113,53 @@
               <span class="quiz-cat" id="quiz-cat" data-icon="quiz">Quiz 23ª SNCT</span>
               <span class="quiz-stars" id="quiz-stars" data-icon="star">0</span>
             </div>
-            <button id="quiz-close-btn" class="quiz-close" type="button" title="Fechar Quiz" data-icon="close" aria-label="Fechar Quiz"></button>
+            <div class="quiz-header-actions">
+              <button
+                id="quiz-rank-btn"
+                class="quiz-rank-btn"
+                type="button"
+                title="Ver Ranking do Dia da 23ª SNCT"
+                data-icon="trophy"
+              >
+                Ranking
+              </button>
+              <button id="quiz-close-btn" class="quiz-close" type="button" title="Fechar Quiz" data-icon="close" aria-label="Fechar Quiz"></button>
+            </div>
           </div>
-          <div id="quiz-feedback" class="quiz-feedback hidden"></div>
-          <div id="quiz-question" class="quiz-question"></div>
-          <div id="quiz-options" class="quiz-options"></div>
-          <div class="quiz-footer">
-            <span class="quiz-hint" data-icon="mic">Fale ou clique na opção</span>
-            <button id="quiz-skip-btn" class="quiz-skip" type="button" data-icon="skip">Pular</button>
+
+          <div id="quiz-play-view" class="quiz-play-view">
+            <div id="quiz-record-bar" class="quiz-record-bar hidden"></div>
+            <div id="quiz-feedback" class="quiz-feedback hidden"></div>
+            <div id="quiz-question" class="quiz-question"></div>
+            <div id="quiz-options" class="quiz-options"></div>
+            <div class="quiz-footer">
+              <span class="quiz-hint" data-icon="mic">Fale ou clique na opção</span>
+              <button id="quiz-skip-btn" class="quiz-skip" type="button" data-icon="skip">Pular</button>
+            </div>
+          </div>
+
+          <div id="quiz-ranking-view" class="quiz-ranking-view hidden">
+            <div class="quiz-rank-head">
+              <strong id="quiz-rank-title">Ranking do Dia • 23ª SNCT</strong>
+              <span id="quiz-rank-meta" class="quiz-rank-meta">Carregando...</span>
+            </div>
+            <form id="quiz-rank-form" class="quiz-rank-form">
+              <input
+                id="quiz-rank-name-input"
+                class="quiz-rank-input"
+                type="text"
+                maxlength="28"
+                placeholder="Seu nome ou apelido para o Top 10..."
+                autocomplete="off"
+              />
+              <button id="quiz-rank-save-btn" class="quiz-rank-save" type="submit">Salvar</button>
+            </form>
+            <div id="quiz-rank-msg" class="quiz-rank-msg hidden"></div>
+            <div id="quiz-rank-list" class="quiz-rank-list"></div>
+            <div class="quiz-footer">
+              <span class="quiz-hint">Renova todo dia na SNCT</span>
+              <button id="quiz-rank-back-btn" class="quiz-skip" type="button">Voltar ao Quiz</button>
+            </div>
           </div>
         </aside>
 

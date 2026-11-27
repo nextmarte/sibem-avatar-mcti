@@ -313,12 +313,24 @@ class SessionState:
         self.pending_gesture: Optional[str] = None
         self.active_clip: str = "explain"
         self.speak_pool_idx: int = 0
+        self.audio_sync_lock = threading.Lock()
+        self.audio_sync_speech_id: Optional[str] = None
+        self.audio_sync_started: bool = False
+        self.audio_sync_ended_id: Optional[str] = None
+        self.audio_sync_client_t: float = 0.0
+        self.audio_sync_recv_at: float = 0.0
 
     def cancel_and_rotate_speech(self) -> threading.Event:
         """Invalidate any in-flight speech generation with its own isolated Event so old bg threads die cleanly."""
         self.speech_gen += 1
         self.active_speech_cancel.set()
         self.active_speech_cancel = threading.Event()
+        with self.audio_sync_lock:
+            self.audio_sync_speech_id = None
+            self.audio_sync_started = False
+            self.audio_sync_ended_id = None
+            self.audio_sync_client_t = 0.0
+            self.audio_sync_recv_at = 0.0
         while not self.speech_queue.empty():
             try:
                 self.speech_queue.get_nowait()
@@ -1059,13 +1071,29 @@ async def ws_stream(websocket: WebSocket):
                         await raw_speak_queue.put(
                             (audio_b64, msg.get("speechId"), sess.speech_gen, msg.get("emo"), cancel_ev)
                         )
+                elif mtype == "audio_sync":
+                    sid = str(msg.get("speechId") or "")
+                    if sid:
+                        client_t = max(0.0, float(msg.get("t", 0.0)))
+                        with sess.audio_sync_lock:
+                            sess.audio_sync_speech_id = sid
+                            sess.audio_sync_started = True
+                            sess.audio_sync_client_t = client_t
+                            sess.audio_sync_recv_at = time.perf_counter()
+                elif mtype == "audio_end":
+                    sid = str(msg.get("speechId") or "")
+                    if sid:
+                        with sess.audio_sync_lock:
+                            sess.audio_sync_ended_id = sid
         except (WebSocketDisconnect, Exception):
             stop_flag.set()
 
     async def tx_loop():
         active_job = None
         speech_t0 = 0.0
-        lipsync_lead_sec = float(os.environ.get("LIPSYNC_LEAD_SEC", "0.10"))
+        job_dispatched_at = 0.0
+        job_audio_playing = False
+        lipsync_lead_sec = float(os.environ.get("LIPSYNC_LEAD_SEC", "0.03"))
         idle_fps_target = float(os.environ.get("IDLE_FPS_TARGET", "12.0"))
         last_gaze_ack = 0.0
         last_loop_t = time.perf_counter()
@@ -1096,6 +1124,8 @@ async def ws_stream(websocket: WebSocket):
                         else:
                             active_job = cand_job
                             speech_t0 = frame_t0
+                            job_dispatched_at = frame_t0
+                            job_audio_playing = False
                             pending_speech_start = {
                                 "type": "speech_start",
                                 "speechId": active_job["speechId"],
@@ -1193,95 +1223,112 @@ async def ws_stream(websocket: WebSocket):
                     if is_cancelled:
                         sid = active_job["speechId"]
                         active_job = None
+                        job_audio_playing = False
                         pending_speech_start = None
                         await websocket.send_json({"type": "speech_end", "speechId": sid, "interrupted": True})
                         jpg = await asyncio.to_thread(
                             engine._render_one_frame, None, None, gp, frame_t0, 1.0, react, sess.blink, src_fidx, render_clip
                         )
                     else:
-                        elapsed = time.perf_counter() - speech_t0
-                        fidx = int((elapsed + lipsync_lead_sec) * 25.0)
-                        with active_job["lock"]:
-                            cur_len = len(active_job["x_d_info_list"])
-                            job_done = active_job["done"]
-                            x_d_frame = (
-                                active_job["x_d_info_list"][fidx]
-                                if fidx < cur_len
-                                else (active_job["x_d_info_list"][-1] if cur_len > 0 else None)
-                            )
+                        # Sync lip animation clock directly to the browser's real <audio>.currentTime
+                        cur_sid = active_job["speechId"]
+                        client_ended = False
+                        with sess.audio_sync_lock:
+                            if sess.audio_sync_ended_id == cur_sid:
+                                client_ended = True
+                            if sess.audio_sync_speech_id == cur_sid and sess.audio_sync_started:
+                                synced_elapsed = max(0.0, sess.audio_sync_client_t + (frame_t0 - sess.audio_sync_recv_at))
+                                target_t0 = frame_t0 - synced_elapsed
+                                if not job_audio_playing:
+                                    job_audio_playing = True
+                                    speech_t0 = target_t0
+                                else:
+                                    # Smoothly correct minor jitter; snap on larger drift
+                                    drift = abs(target_t0 - speech_t0)
+                                    speech_t0 = target_t0 if drift > 0.08 else (speech_t0 * 0.5 + target_t0 * 0.5)
 
-                        finished = elapsed >= active_job["durationSec"] or (
-                            job_done and int(elapsed * 25.0) >= cur_len
-                        )
-                        if finished:
-                            sid = active_job["speechId"]
-                            has_next = not sess.speech_queue.empty()
-                            active_job = None
-                            await websocket.send_json({"type": "speech_end", "speechId": sid, "interrupted": False, "chained": has_next})
-                            if has_next:
-                                try:
-                                    cand_job = sess.speech_queue.get_nowait()
-                                    cand_cancel = cand_job.get("cancel_event")
-                                    if cand_cancel is not None and cand_cancel.is_set():
-                                        raise queue.Empty()
-                                    active_job = cand_job
-                                    speech_t0 = time.perf_counter()
-                                    pending_speech_start = {
-                                        "type": "speech_start",
-                                        "speechId": active_job["speechId"],
-                                        "durationSec": active_job["durationSec"],
-                                        "audioBase64": active_job["audioBase64"],
-                                        "emo": active_job.get("emo", "warm"),
-                                        "mime": "audio/mpeg",
-                                    }
-                                    lead_idx = int(lipsync_lead_sec * 25.0)
-                                    with active_job["lock"]:
-                                        n_list = len(active_job["x_d_info_list"])
-                                        first_frame = (
-                                            active_job["x_d_info_list"][min(lead_idx, n_list - 1)]
-                                            if n_list > 0
-                                            else None
+                        # Fallback if client did not send audio_sync (e.g. autoplay blocked or legacy client)
+                        if not job_audio_playing and not client_ended and (frame_t0 - job_dispatched_at) >= 0.65:
+                            job_audio_playing = True
+                            speech_t0 = frame_t0
+
+                        if not job_audio_playing and not client_ended:
+                            # Wait cleanly with closed resting mouth until browser confirms audio onset
+                            jpg = await asyncio.to_thread(
+                                engine._render_one_frame, None, None, gp, frame_t0, 1.0, react, sess.blink, src_fidx, render_clip
+                            )
+                        else:
+                            elapsed = max(0.0, time.perf_counter() - speech_t0)
+                            fidx = int((elapsed + lipsync_lead_sec) * 25.0)
+                            with active_job["lock"]:
+                                cur_len = len(active_job["x_d_info_list"])
+                                job_done = active_job["done"]
+                                x_d_frame = (
+                                    active_job["x_d_info_list"][fidx]
+                                    if fidx < cur_len
+                                    else (active_job["x_d_info_list"][-1] if cur_len > 0 else None)
+                                )
+
+                            finished = (
+                                client_ended
+                                or elapsed >= active_job["durationSec"] + 0.35
+                                or (job_done and int(elapsed * 25.0) >= cur_len + 6)
+                            )
+                            if finished:
+                                sid = active_job["speechId"]
+                                has_next = not sess.speech_queue.empty()
+                                active_job = None
+                                job_audio_playing = False
+                                await websocket.send_json({"type": "speech_end", "speechId": sid, "interrupted": False, "chained": has_next})
+                                if has_next:
+                                    try:
+                                        cand_job = sess.speech_queue.get_nowait()
+                                        cand_cancel = cand_job.get("cancel_event")
+                                        if cand_cancel is not None and cand_cancel.is_set():
+                                            raise queue.Empty()
+                                        active_job = cand_job
+                                        speech_t0 = time.perf_counter()
+                                        job_dispatched_at = speech_t0
+                                        job_audio_playing = False
+                                        pending_speech_start = {
+                                            "type": "speech_start",
+                                            "speechId": active_job["speechId"],
+                                            "durationSec": active_job["durationSec"],
+                                            "audioBase64": active_job["audioBase64"],
+                                            "emo": active_job.get("emo", "warm"),
+                                            "mime": "audio/mpeg",
+                                        }
+                                        jpg = await asyncio.to_thread(
+                                            engine._render_one_frame, None, None, gp, frame_t0, 1.0, react, sess.blink, src_fidx, render_clip
                                         )
-                                    jpg = await asyncio.to_thread(
-                                        engine._render_one_frame,
-                                        first_frame,
-                                        active_job["d0"],
-                                        gp,
-                                        frame_t0,
-                                        0.92,
-                                        react,
-                                        sess.blink,
-                                        src_fidx,
-                                        render_clip,
-                                    )
-                                except queue.Empty:
+                                    except queue.Empty:
+                                        jpg = await asyncio.to_thread(
+                                            engine._render_one_frame, None, None, gp, frame_t0, 1.0, react, sess.blink, src_fidx, render_clip
+                                        )
+                                else:
                                     jpg = await asyncio.to_thread(
                                         engine._render_one_frame, None, None, gp, frame_t0, 1.0, react, sess.blink, src_fidx, render_clip
                                     )
                             else:
-                                jpg = await asyncio.to_thread(
-                                    engine._render_one_frame, None, None, gp, frame_t0, 1.0, react, sess.blink, src_fidx, render_clip
+                                fade_in = min(1.0, (elapsed * 25.0 + 1.5) / 2.0)
+                                fade_out = (
+                                    1.0
+                                    if (not job_done or not sess.speech_queue.empty())
+                                    else min(1.0, max(0.0, (cur_len - int(elapsed * 25.0)) / 4.0))
                                 )
-                        else:
-                            fade_in = min(1.0, (elapsed * 25.0 + 1.5) / 2.0)
-                            fade_out = (
-                                1.0
-                                if (not job_done or not sess.speech_queue.empty())
-                                else min(1.0, max(0.0, (cur_len - int(elapsed * 25.0)) / 4.0))
-                            )
-                            f_alpha = min(fade_in, fade_out)
-                            jpg = await asyncio.to_thread(
-                                engine._render_one_frame,
-                                x_d_frame,
-                                active_job["d0"],
-                                gp,
-                                frame_t0,
-                                f_alpha,
-                                react,
-                                sess.blink,
-                                src_fidx,
-                                render_clip,
-                            )
+                                f_alpha = min(fade_in, fade_out)
+                                jpg = await asyncio.to_thread(
+                                    engine._render_one_frame,
+                                    x_d_frame,
+                                    active_job["d0"],
+                                    gp,
+                                    frame_t0,
+                                    f_alpha,
+                                    react,
+                                    sess.blink,
+                                    src_fidx,
+                                    render_clip,
+                                )
                 else:
                     jpg = await asyncio.to_thread(
                         engine._render_one_frame, None, None, gp, frame_t0, 1.0, react, sess.blink, src_fidx, render_clip
@@ -1304,9 +1351,9 @@ async def ws_stream(websocket: WebSocket):
                     continue
 
                 if pending_speech_start is not None:
-                    # Send speech_start right after the first mouth-open frame is already on the wire
-                    # so lips and voice start tightly synchronized with zero lip lag.
-                    speech_t0 = time.perf_counter()
+                    # Dispatch audio payload to browser; lip motion begins as soon as audio_sync confirms real playback.
+                    job_dispatched_at = time.perf_counter()
+                    speech_t0 = job_dispatched_at
                     await websocket.send_json(pending_speech_start)
                 if frame_t0 - last_gaze_ack > 1.0:
                     last_gaze_ack = frame_t0

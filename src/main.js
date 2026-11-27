@@ -44,11 +44,22 @@ const portraitInput = document.getElementById('portrait-input');
 const quizPanel = document.getElementById('quiz-panel');
 const quizCatEl = document.getElementById('quiz-cat');
 const quizStarsEl = document.getElementById('quiz-stars');
+const quizRankBtn = document.getElementById('quiz-rank-btn');
+const quizPlayView = document.getElementById('quiz-play-view');
+const quizRecordBar = document.getElementById('quiz-record-bar');
 const quizFeedbackEl = document.getElementById('quiz-feedback');
 const quizQuestionEl = document.getElementById('quiz-question');
 const quizOptionsEl = document.getElementById('quiz-options');
 const quizCloseBtn = document.getElementById('quiz-close-btn');
 const quizSkipBtn = document.getElementById('quiz-skip-btn');
+const quizRankingView = document.getElementById('quiz-ranking-view');
+const quizRankMeta = document.getElementById('quiz-rank-meta');
+const quizRankForm = document.getElementById('quiz-rank-form');
+const quizRankNameInput = document.getElementById('quiz-rank-name-input');
+const quizRankSaveBtn = document.getElementById('quiz-rank-save-btn');
+const quizRankMsg = document.getElementById('quiz-rank-msg');
+const quizRankList = document.getElementById('quiz-rank-list');
+const quizRankBackBtn = document.getElementById('quiz-rank-back-btn');
 
 const simPanel = document.getElementById('simulator-panel');
 const simCloseBtn = document.getElementById('sim-close-btn');
@@ -276,6 +287,7 @@ function rememberVisitorName(name) {
 
 let activeAudio = null;
 let audioWatchdogTimer = null;
+let audioSyncInterval = null;
 const audioQueue = [];
 let speaking = false;
 let busy = false;
@@ -358,14 +370,24 @@ function clearAudioWatchdog() {
   }
 }
 
+function clearAudioSyncInterval() {
+  if (audioSyncInterval) {
+    clearInterval(audioSyncInterval);
+    audioSyncInterval = null;
+  }
+}
+
 function stopAudioPlayback() {
   clearAudioWatchdog();
+  clearAudioSyncInterval();
   audioQueue.length = 0;
   if (activeAudio) {
+    const prevSid = activeAudio._speechId || '';
     try {
       activeAudio.onended = null;
       activeAudio.onerror = null;
       activeAudio.onstalled = null;
+      activeAudio.onplaying = null;
       activeAudio.onloadedmetadata = null;
       activeAudio.pause();
       URL.revokeObjectURL(activeAudio.src);
@@ -373,6 +395,9 @@ function stopAudioPlayback() {
       // Ignore audio cleanup issues
     }
     activeAudio = null;
+    if (prevSid) {
+      sendWsJson({ type: 'audio_end', speechId: prevSid });
+    }
   }
 }
 
@@ -414,6 +439,8 @@ async function startNextQueuedSpeech({ isFreshStart = false } = {}) {
   const audio = new Audio(url);
   audio.playsInline = true;
   audio.preload = 'auto';
+  const speechId = String(next.speechId || '');
+  audio._speechId = speechId;
   activeAudio = audio;
   speaking = true;
   interruptBtn.classList.remove('hidden');
@@ -425,10 +452,15 @@ async function startNextQueuedSpeech({ isFreshStart = false } = {}) {
     if (settledAudio) return;
     settledAudio = true;
     clearAudioWatchdog();
+    clearAudioSyncInterval();
     audio.onended = null;
     audio.onerror = null;
     audio.onstalled = null;
+    audio.onplaying = null;
     audio.onloadedmetadata = null;
+    if (speechId) {
+      sendWsJson({ type: 'audio_end', speechId });
+    }
     if (reason !== 'ended') {
       try {
         audio.pause();
@@ -459,6 +491,19 @@ async function startNextQueuedSpeech({ isFreshStart = false } = {}) {
     }, ms);
   };
 
+  audio.onplaying = () => {
+    if (settledAudio || activeAudio !== audio || !speechId) return;
+    sendWsJson({ type: 'audio_sync', speechId, t: Number(audio.currentTime || 0) });
+    clearAudioSyncInterval();
+    audioSyncInterval = setInterval(() => {
+      if (settledAudio || activeAudio !== audio || audio.paused || audio.ended) {
+        clearAudioSyncInterval();
+        return;
+      }
+      sendWsJson({ type: 'audio_sync', speechId, t: Number(audio.currentTime || 0) });
+    }, 220);
+  };
+
   audio.onended = () => settleAudio('ended');
   audio.onerror = () => settleAudio('audio_error');
   audio.onstalled = () => {
@@ -472,15 +517,6 @@ async function startNextQueuedSpeech({ isFreshStart = false } = {}) {
   };
   armWatchdog(28000);
 
-  if (isFreshStart) {
-    // Align voice onset to the already-decoded talking frame painted on canvas
-    await waitForNextCanvasFrame(55);
-    if (activeAudio !== audio || settledAudio) {
-      clearAudioWatchdog();
-      URL.revokeObjectURL(url);
-      return;
-    }
-  }
   void audio.play().catch((err) => {
     console.warn('[audio play]', err);
     reportClientEvent('audio_play_error', { message: String(err?.message || err) }, 'error');
@@ -488,12 +524,12 @@ async function startNextQueuedSpeech({ isFreshStart = false } = {}) {
   });
 }
 
-function playSpeechBase64(b64, mime = 'audio/mpeg') {
+function playSpeechBase64(b64, mime = 'audio/mpeg', speechId = '') {
   if (!b64) return;
   if (audioQueue.length >= 6) {
     audioQueue.shift();
   }
-  audioQueue.push({ b64, mime });
+  audioQueue.push({ b64, mime, speechId });
   if (!activeAudio) {
     void startNextQueuedSpeech({ isFreshStart: true });
   }
@@ -654,7 +690,7 @@ function connectAvatarWs() {
         } else if (msg.type === 'telemetry') {
           // Telemetry omitted from end-user UI
         } else if (msg.type === 'speech_start') {
-          playSpeechBase64(msg.audioBase64, msg.mime || 'audio/mpeg');
+          playSpeechBase64(msg.audioBase64, msg.mime || 'audio/mpeg', msg.speechId || '');
         } else if (msg.type === 'speech_end') {
           if (!activeAudio && audioQueue.length === 0) {
             finishSpeakingUi();
@@ -1293,6 +1329,8 @@ function clearDepartedVisitorState() {
     renderQuizPanel({ active: false });
     pendingQuizReset = true;
   }
+  if (quizRankNameInput) quizRankNameInput.value = '';
+  if (quizRankMsg) quizRankMsg.classList.add('hidden');
 }
 
 async function handleForegroundVisitorSwap(landmarks, { preAudience = '', preGender = '', preScene = '' } = {}) {
@@ -2525,6 +2563,99 @@ interruptBtn.addEventListener('click', async () => {
   }
 });
 
+let quizRankingOpen = false;
+let latestQuizStars = 0;
+let latestQuizRanking = null;
+
+function setQuizRankingView(open) {
+  quizRankingOpen = Boolean(open);
+  if (quizPlayView) quizPlayView.classList.toggle('hidden', quizRankingOpen);
+  if (quizRankingView) quizRankingView.classList.toggle('hidden', !quizRankingOpen);
+  if (quizRankBtn) quizRankBtn.classList.toggle('active', quizRankingOpen);
+  if (quizRankingOpen) {
+    if (quizRankNameInput && !quizRankNameInput.value.trim() && currentVisitor?.name) {
+      quizRankNameInput.value = currentVisitor.name;
+    }
+    void fetchQuizRanking();
+  }
+}
+
+function renderQuizRanking(rankingData) {
+  if (!rankingData) return;
+  latestQuizRanking = rankingData;
+  const top = Array.isArray(rankingData.top) ? rankingData.top : [];
+  const leader = rankingData.leader || top[0] || null;
+
+  if (quizRankBtn) {
+    const label = rankingData.myRank
+      ? `#${rankingData.myRank} Hoje`
+      : leader
+        ? `Top ${leader.stars}★`
+        : 'Ranking';
+    quizRankBtn.innerHTML = withIcon('trophy', label, 'sb-icon-sm');
+  }
+
+  if (quizRecordBar) {
+    if (rankingData.isNewRecord && latestQuizStars >= 1) {
+      quizRecordBar.classList.remove('hidden');
+      quizRecordBar.classList.add('new-record');
+      quizRecordBar.innerHTML = `${withIcon('trophy', `Novo recorde do dia: ${latestQuizStars}★!`, 'sb-icon-sm')}<span>Ver Top 10 →</span>`;
+    } else if (leader) {
+      quizRecordBar.classList.remove('hidden', 'new-record');
+      const rankHint = rankingData.myRank
+        ? `Você está em #${rankingData.myRank}`
+        : latestQuizStars >= 1
+          ? 'Salvar meu nome →'
+          : 'Ver Top 10 →';
+      quizRecordBar.innerHTML = `${withIcon('trophy', `Líder hoje: ${leader.name} (${leader.stars}★)`, 'sb-icon-sm')}<span>${escapeHtml(rankHint)}</span>`;
+    } else if (latestQuizStars >= 1) {
+      quizRecordBar.classList.remove('hidden', 'new-record');
+      quizRecordBar.innerHTML = `${withIcon('trophy', 'Seja o 1º no Ranking de Hoje!', 'sb-icon-sm')}<span>Salvar nome →</span>`;
+    } else {
+      quizRecordBar.classList.add('hidden');
+    }
+  }
+
+  if (quizRankMeta) {
+    const total = Number(rankingData.totalPlayers || top.length || 0);
+    quizRankMeta.textContent = total === 1 ? '1 jogador hoje' : `${total} jogadores hoje`;
+  }
+
+  if (quizRankList) {
+    if (top.length === 0) {
+      quizRankList.innerHTML =
+        '<div class="quiz-rank-empty">Ninguém entrou no ranking hoje ainda. Acerte uma pergunta e salve seu nome para inaugurar o pódio!</div>';
+    } else {
+      quizRankList.innerHTML = top
+        .map((entry, idx) => {
+          const pos = idx + 1;
+          const posCls = pos <= 3 ? ` rank-${pos}` : '';
+          const meCls = rankingData.myRunId && entry.runId === rankingData.myRunId ? ' is-me' : '';
+          const accTxt = Number.isFinite(entry.accuracy) ? `<span class="quiz-rank-acc">${entry.accuracy}%</span>` : '';
+          return `
+            <div class="quiz-rank-row${posCls}${meCls}">
+              <span class="quiz-rank-pos">${pos}º</span>
+              <span class="quiz-rank-name">${escapeHtml(entry.name)}</span>
+              <span class="quiz-rank-score">${entry.stars}★${accTxt}</span>
+            </div>
+          `;
+        })
+        .join('');
+    }
+  }
+}
+
+async function fetchQuizRanking() {
+  try {
+    const r = await fetch(`/api/quiz/ranking?sessionId=${encodeURIComponent(clientSessionId)}`, { cache: 'no-store' });
+    if (!r.ok) return;
+    const data = await r.json();
+    if (data?.ok) renderQuizRanking(data);
+  } catch {
+    // Ignore transient network errors
+  }
+}
+
 function setQuizOptionsDisabled(disabled) {
   if (!quizOptionsEl) return;
   for (const b of quizOptionsEl.querySelectorAll('button')) {
@@ -2534,19 +2665,36 @@ function setQuizOptionsDisabled(disabled) {
 
 function renderQuizPanel(payload) {
   if (!quizPanel) return;
+  if (payload?.ranking) {
+    renderQuizRanking(payload.ranking);
+  }
   if (!payload || !payload.active) {
     quizActive = false;
     activeQuizQuestionId = '';
+    setQuizRankingView(false);
     quizPanel.classList.add('hidden');
     if (quizBtn) quizBtn.classList.remove('active');
     return;
   }
+  const wasActive = quizActive;
   quizActive = true;
   activeQuizQuestionId = String(payload.questionId || '');
+  latestQuizStars = Number(payload.stars || 0);
   setSimulatorOpen(false);
   if (attractPill) attractPill.classList.add('hidden');
   quizPanel.classList.remove('hidden');
   if (quizBtn) quizBtn.classList.add('active');
+  if (quizRankingOpen) setQuizRankingView(false);
+  if (!wasActive && !payload.ranking) {
+    void fetchQuizRanking();
+  }
+  if (quizRankNameInput && !quizRankNameInput.value.trim()) {
+    const prefill = payload.playerName || currentVisitor?.name || '';
+    if (prefill) quizRankNameInput.value = prefill;
+  }
+  if (payload.ranking) {
+    renderQuizRanking(payload.ranking);
+  }
   if (quizCatEl) quizCatEl.innerHTML = withIcon('quiz', payload.category || 'Quiz 23ª SNCT', 'sb-icon-sm');
   if (quizStarsEl) {
     const s = Number(payload.stars || 0);
@@ -2621,6 +2769,74 @@ if (quizSkipBtn) {
   quizSkipBtn.addEventListener('click', () => {
     if (busy) return;
     void runTurn({ userMessage: 'Pular essa pergunta e mandar outra', mode: 'chat', quizAction: 'skip' });
+  });
+}
+
+if (quizRankBtn) {
+  quizRankBtn.addEventListener('click', () => {
+    setQuizRankingView(!quizRankingOpen);
+  });
+}
+
+if (quizRecordBar) {
+  quizRecordBar.addEventListener('click', () => {
+    setQuizRankingView(true);
+    if (quizRankNameInput && !quizRankNameInput.value.trim()) {
+      quizRankNameInput.focus();
+    }
+  });
+}
+
+if (quizRankBackBtn) {
+  quizRankBackBtn.addEventListener('click', () => {
+    setQuizRankingView(false);
+  });
+}
+
+if (quizRankForm) {
+  quizRankForm.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const name = String(quizRankNameInput?.value || '').trim();
+    if (!quizRankMsg) return;
+    if (name.length < 2) {
+      quizRankMsg.classList.remove('hidden');
+      quizRankMsg.classList.add('error');
+      quizRankMsg.textContent = 'Digite um nome ou apelido (mínimo 2 letras).';
+      return;
+    }
+    if (quizRankSaveBtn) quizRankSaveBtn.disabled = true;
+    quizRankMsg.classList.add('hidden');
+    quizRankMsg.classList.remove('error');
+    try {
+      const r = await fetch('/api/quiz/ranking', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sessionId: clientSessionId, playerName: name }),
+      });
+      const data = await r.json();
+      if (!r.ok || !data?.ok) {
+        quizRankMsg.classList.remove('hidden');
+        quizRankMsg.classList.add('error');
+        quizRankMsg.textContent = data?.error || 'Não foi possível salvar no ranking agora.';
+        return;
+      }
+      rememberVisitorName(name);
+      if (data.ranking) renderQuizRanking(data.ranking);
+      quizRankMsg.classList.remove('hidden', 'error');
+      const posTxt = data.ranking?.myRank ? ` (#${data.ranking.myRank} hoje!)` : '!';
+      quizRankMsg.textContent = data.isNewRecord
+        ? `Novo recorde do dia salvo para ${name}${posTxt}`
+        : `Pontuação salva no Ranking de Hoje para ${name}${posTxt}`;
+      if (data.isNewRecord) {
+        sendWsJson({ type: 'reaction', kind: 'thumbs_up', strength: 1.0, duration: 2.3 });
+      }
+    } catch {
+      quizRankMsg.classList.remove('hidden');
+      quizRankMsg.classList.add('error');
+      quizRankMsg.textContent = 'Falha de rede ao salvar no ranking. Tente novamente.';
+    } finally {
+      if (quizRankSaveBtn) quizRankSaveBtn.disabled = false;
+    }
   });
 }
 
