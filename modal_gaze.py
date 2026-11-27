@@ -109,7 +109,7 @@ def _ensure_checkpoints():
 
 @app.function(
     image=image,
-    gpu=["L40S", "A100", "A10G"],
+    gpu=["H100", "L40S", "A100"],
     memory=32768,
     timeout=3600,
     scaledown_window=300 if BOOTH_ALWAYS_ON else 35,
