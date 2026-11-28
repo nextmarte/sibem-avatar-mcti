@@ -111,7 +111,7 @@ const clientSessionId =
     : `s_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
 
 const PAGE_BOOT_MS = Date.now();
-const VISION_PREFER_GPU = new URLSearchParams(window.location.search).get('vision') === 'gpu';
+const VISION_FORCE_CPU = new URLSearchParams(window.location.search).get('vision') === 'cpu';
 
 let ws = null;
 let wsConnectedAtMs = 0;
@@ -927,45 +927,71 @@ function disposeVisionModels() {
   }
 }
 
-async function ensureVisionModels({ forceCpu = false } = {}) {
-  if (faceLandmarker && gestureRecognizer) return;
-  const vision = await FilesetResolver.forVisionTasks('/mediapipe/wasm');
-  const useGpuFirst = VISION_PREFER_GPU && !forceCpu;
-  const createWithDelegate = async (creator) => {
+let visionFilesetPromise = null;
+let gestureLoadingPromise = null;
+let lastFaceInferMs = 8;
+
+async function getVisionFileset() {
+  if (!visionFilesetPromise) {
+    visionFilesetPromise = FilesetResolver.forVisionTasks('/mediapipe/wasm');
+  }
+  return visionFilesetPromise;
+}
+
+async function ensureGestureRecognizer({ forceCpu = false } = {}) {
+  if (gestureRecognizer) return gestureRecognizer;
+  if (gestureLoadingPromise) return gestureLoadingPromise;
+  gestureLoadingPromise = (async () => {
+    const vision = await getVisionFileset();
+    const useGpuFirst = !VISION_FORCE_CPU && !forceCpu;
     if (useGpuFirst) {
       try {
-        return await creator('GPU');
+        gestureRecognizer = await GestureRecognizer.createFromOptions(vision, {
+          baseOptions: { modelAssetPath: '/mediapipe/gesture_recognizer.task', delegate: 'GPU' },
+          runningMode: 'VIDEO',
+          numHands: 1,
+        });
+        return gestureRecognizer;
       } catch {
-        // Fall back to CPU delegate for multi-hour WebGL stability
+        // fallback below
       }
     }
-    return await creator('CPU');
-  };
-  if (!faceLandmarker) {
-    faceLandmarker = await createWithDelegate((delegate) =>
-      FaceLandmarker.createFromOptions(vision, {
-        baseOptions: {
-          modelAssetPath: '/mediapipe/face_landmarker.task',
-          delegate,
-        },
-        runningMode: 'VIDEO',
-        numFaces: 2,
-        outputFaceBlendshapes: true,
-      }),
-    );
+    gestureRecognizer = await GestureRecognizer.createFromOptions(vision, {
+      baseOptions: { modelAssetPath: '/mediapipe/gesture_recognizer.task', delegate: 'CPU' },
+      runningMode: 'VIDEO',
+      numHands: 1,
+    });
+    return gestureRecognizer;
+  })().finally(() => {
+    gestureLoadingPromise = null;
+  });
+  return gestureLoadingPromise;
+}
+
+async function ensureVisionModels({ forceCpu = false } = {}) {
+  if (faceLandmarker) return;
+  const vision = await getVisionFileset();
+  const useGpuFirst = !VISION_FORCE_CPU && !forceCpu;
+  const createFace = async (delegate) =>
+    FaceLandmarker.createFromOptions(vision, {
+      baseOptions: {
+        modelAssetPath: '/mediapipe/face_landmarker.task',
+        delegate,
+      },
+      runningMode: 'VIDEO',
+      numFaces: 1,
+      outputFaceBlendshapes: true,
+    });
+
+  if (useGpuFirst) {
+    try {
+      faceLandmarker = await createFace('GPU');
+      return;
+    } catch {
+      // Fall back to CPU delegate if WebGL is unavailable
+    }
   }
-  if (!gestureRecognizer) {
-    gestureRecognizer = await createWithDelegate((delegate) =>
-      GestureRecognizer.createFromOptions(vision, {
-        baseOptions: {
-          modelAssetPath: '/mediapipe/gesture_recognizer.task',
-          delegate,
-        },
-        runningMode: 'VIDEO',
-        numHands: 1,
-      }),
-    );
-  }
+  faceLandmarker = await createFace('CPU');
 }
 
 const CHIPS_BY_AUDIENCE = {
@@ -1586,7 +1612,7 @@ async function toggleWebcam() {
       cameraBtn.innerHTML = withIcon('cameraOff', 'Câmera: OFF');
       cameraBtn.classList.remove('active');
       cameraPip.classList.add('hidden');
-      if (webcamLoopId) cancelAnimationFrame(webcamLoopId);
+      if (webcamLoopId) clearTimeout(webcamLoopId);
       webcamLoopId = null;
       if (webcamStream) {
         webcamStream.getTracks().forEach((t) => t.stop());
@@ -1602,7 +1628,7 @@ async function toggleWebcam() {
 
     setBanner(true, 'Ativando câmera...');
     webcamStream = await navigator.mediaDevices.getUserMedia({
-      video: { width: { ideal: 480 }, height: { ideal: 360 }, facingMode: 'user' },
+      video: { width: { ideal: 320 }, height: { ideal: 240 }, frameRate: { ideal: 15, max: 20 }, facingMode: 'user' },
       audio: false,
     });
     webcamVideo.srcObject = webcamStream;
@@ -1631,53 +1657,81 @@ async function toggleWebcam() {
     }
 
     let lastVideoTime = -1;
-    let lastFaceRunMs = 0;
     let lastGestureRunMs = 0;
     let consecutiveCamErrors = 0;
     let visionRecovering = false;
+    let runGestureNext = false;
+
+    const scheduleNextDetect = (delayMs) => {
+      if (!cameraActive) return;
+      webcamLoopId = setTimeout(detectLoop, Math.max(90, Math.min(900, Math.round(delayMs))));
+    };
+
     const detectLoop = () => {
       if (!cameraActive) return;
+      let nextDelayMs = speaking || busy || quizActive ? 220 : 135;
       try {
         const tsMs = performance.now();
         if (!visionRecovering && faceLandmarker && webcamVideo.readyState >= 2) {
-          const hasNewFrame = webcamVideo.currentTime !== lastVideoTime;
-          // Throttle CPU FaceLandmarker during speech/busy so Sibem's 25 FPS video canvas stays silky smooth
-          const faceIntervalMs = speaking || busy ? 220 : 150;
-          const shouldRunFace = hasNewFrame && tsMs - lastFaceRunMs >= faceIntervalMs;
-          const shouldRunGesture =
-            !shouldRunFace &&
-            gestureRecognizer &&
+          const canRunGestures =
             !quizActive &&
             !simActive &&
             !busy &&
             !speaking &&
             !userSpeaking &&
-            tsMs - lastGestureRunMs >= 240;
+            lastFaceInferMs < 35;
 
-          if (shouldRunFace) {
+          // Lazy-load GestureRecognizer only when idle & GPU inference is fast (never slows down Quiz or weak CPUs)
+          if (canRunGestures && !gestureRecognizer && !gestureLoadingPromise) {
+            void ensureGestureRecognizer().catch(() => {});
+          }
+
+          if (runGestureNext && canRunGestures && gestureRecognizer && tsMs - lastGestureRunMs >= 320) {
+            runGestureNext = false;
+            lastGestureRunMs = tsMs;
+            const gT0 = performance.now();
+            const gRes = gestureRecognizer.recognizeForVideo(webcamVideo, tsMs);
+            const gInferMs = performance.now() - gT0;
+            nextDelayMs = Math.max(nextDelayMs, gInferMs * 4.5);
+            consecutiveCamErrors = 0;
+            const topGesture = gRes?.gestures?.[0]?.[0];
+            const topRaw = topGesture?.categoryName || '';
+            const topScore = Number(topGesture?.score || 0);
+            const minScore = topRaw === 'Thumb_Down' ? 0.78 : 0.72;
+            const mapped = topScore >= minScore ? mapMediaPipeGesture(topRaw) : '';
+            if (mapped && !busy && !speaking && !userSpeaking) {
+              if (candidateGesture === mapped) {
+                candidateGestureFrames += 1;
+                if (candidateGestureFrames >= 3) {
+                  candidateGestureFrames = 0;
+                  handleConfirmedGesture(mapped);
+                }
+              } else {
+                candidateGesture = mapped;
+                candidateGestureFrames = 1;
+              }
+            } else {
+              candidateGesture = '';
+              candidateGestureFrames = 0;
+            }
+          } else if (webcamVideo.currentTime !== lastVideoTime) {
             lastVideoTime = webcamVideo.currentTime;
-            lastFaceRunMs = tsMs;
+            runGestureNext = canRunGestures;
+            const fT0 = performance.now();
             const faceRes = faceLandmarker.detectForVideo(webcamVideo, tsMs);
+            const fInferMs = performance.now() - fT0;
+            lastFaceInferMs = lastFaceInferMs * 0.7 + fInferMs * 0.3;
+            // Adaptive budget: guarantee camera detection never consumes >20% of the Chrome main thread
+            nextDelayMs = Math.max(nextDelayMs, lastFaceInferMs * 4.5);
             consecutiveCamErrors = 0;
             webcamOverlayCtx.clearRect(0, 0, webcamOverlay.width, webcamOverlay.height);
 
-            // Pick the LARGEST (closest foreground) face so corridor passersby never steal focus!
             const allFaces = faceRes?.faceLandmarks || [];
-            let bestFaceIdx = -1;
-            let faceW = 0;
-            for (let i = 0; i < allFaces.length; i += 1) {
-              const fl = allFaces[i];
-              if (!fl?.length) continue;
-              const lc = fl[234];
-              const rc = fl[454];
-              const w = lc && rc ? Math.hypot(rc.x - lc.x, rc.y - lc.y) : 0.14;
-              if (w > faceW) {
-                faceW = w;
-                bestFaceIdx = i;
-              }
-            }
-            const landmarks = bestFaceIdx >= 0 ? allFaces[bestFaceIdx] : null;
-            const blendshapes = bestFaceIdx >= 0 ? faceRes?.faceBlendshapes?.[bestFaceIdx]?.categories || [] : [];
+            const landmarks = allFaces[0]?.length ? allFaces[0] : null;
+            const lc = landmarks?.[234];
+            const rc = landmarks?.[454];
+            const faceW = lc && rc ? Math.hypot(rc.x - lc.x, rc.y - lc.y) : landmarks ? 0.14 : 0;
+            const blendshapes = landmarks ? faceRes?.faceBlendshapes?.[0]?.categories || [] : [];
 
             if (landmarks?.length && faceW >= 0.08) {
               latestFaceLandmarks = landmarks;
@@ -1689,7 +1743,7 @@ async function toggleWebcam() {
               if (!visitorGreeted && !awaitingNewVisitorGreet && !quizActive && !simActive && !userSpeaking && !pttHolding && !scribeTranscribing) {
                 stableFaceFrames += 1;
                 if (
-                  stableFaceFrames >= 8 &&
+                  stableFaceFrames >= 6 &&
                   liveMode &&
                   ws?.readyState === WebSocket.OPEN &&
                   !busy &&
@@ -1712,7 +1766,7 @@ async function toggleWebcam() {
                   Date.now() - lastSpeakEndedMs > 3500;
                 if (!idleForSwap) {
                   swapMismatchFrames = 0;
-                } else if (currentVisitor && !visitorSwapInFlight && tsMs - lastSwapCheckMs >= 300) {
+                } else if (currentVisitor && !visitorSwapInFlight && tsMs - lastSwapCheckMs >= 400) {
                   lastSwapCheckMs = tsMs;
                   const liveDesc = computeFaceDescriptor(landmarks);
                   const liveApp = extractFaceAppearance(landmarks);
@@ -1723,7 +1777,7 @@ async function toggleWebcam() {
                     );
                     if (!same) {
                       swapMismatchFrames += 1;
-                      if (swapMismatchFrames >= 10 && Date.now() - lastSwapTriggerMs > 25000 && Date.now() - lastAutoGreetMs > 25000) {
+                      if (swapMismatchFrames >= 8 && Date.now() - lastSwapTriggerMs > 25000 && Date.now() - lastAutoGreetMs > 25000) {
                         void handleForegroundVisitorSwap(landmarks);
                       }
                     } else {
@@ -1751,12 +1805,12 @@ async function toggleWebcam() {
 
               // Classify facial expressions (alegria/felicidade, sorriso, tristeza, surpresa)
               const { expression, smileAvg } = classifyFaceExpression(blendshapes);
-              if (tsMs - lastSmileSentMs > 120) {
+              if (tsMs - lastSmileSentMs > 180) {
                 lastSmileSentMs = tsMs;
                 sendWsJson({ type: 'smile', level: smileAvg > 0.35 ? Math.min(1, (smileAvg - 0.3) * 1.6) : 0 });
               }
 
-              if (currentVisitor && !quizActive && !expression && swapMismatchFrames === 0 && tsMs - lastDescriptorRefreshMs > 2500) {
+              if (currentVisitor && !quizActive && !simActive && !expression && swapMismatchFrames === 0 && tsMs - lastDescriptorRefreshMs > 3000) {
                 const sampleDesc = computeFaceDescriptor(landmarks);
                 const sampleApp = extractFaceAppearance(landmarks);
                 if ((sampleDesc || sampleApp) && isSameForegroundPerson({ descriptor: sampleDesc, appearance: sampleApp }, currentVisitor)) {
@@ -1809,31 +1863,6 @@ async function toggleWebcam() {
               setPipLabelCached('', 'Aguardando visitante...');
               sendGaze(0, 0, false, 'webcam');
             }
-          } else if (shouldRunGesture) {
-            // Run hand gesture recognizer on alternating ticks (~4 Hz) so CPU/WASM never spikes
-            lastGestureRunMs = tsMs;
-            const gRes = gestureRecognizer.recognizeForVideo(webcamVideo, tsMs);
-            consecutiveCamErrors = 0;
-            const topGesture = gRes?.gestures?.[0]?.[0];
-            const topRaw = topGesture?.categoryName || '';
-            const topScore = Number(topGesture?.score || 0);
-            const minScore = topRaw === 'Thumb_Down' ? 0.78 : 0.72;
-            const mapped = topScore >= minScore ? mapMediaPipeGesture(topRaw) : '';
-            if (mapped && !busy && !speaking && !userSpeaking) {
-              if (candidateGesture === mapped) {
-                candidateGestureFrames += 1;
-                if (candidateGestureFrames >= 3) {
-                  candidateGestureFrames = 0;
-                  handleConfirmedGesture(mapped);
-                }
-              } else {
-                candidateGesture = mapped;
-                candidateGestureFrames = 1;
-              }
-            } else {
-              candidateGesture = '';
-              candidateGestureFrames = 0;
-            }
           }
         }
       } catch (loopErr) {
@@ -1853,12 +1882,10 @@ async function toggleWebcam() {
             });
         }
       } finally {
-        if (cameraActive) {
-          webcamLoopId = requestAnimationFrame(detectLoop);
-        }
+        scheduleNextDetect(nextDelayMs);
       }
     };
-    webcamLoopId = requestAnimationFrame(detectLoop);
+    scheduleNextDetect(120);
   } catch (camErr) {
     setBanner(false);
     cameraActive = false;
