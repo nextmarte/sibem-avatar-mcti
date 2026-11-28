@@ -560,7 +560,35 @@ function playSpeechBase64(b64, mime = 'audio/mpeg', speechId = '') {
 
 let frameRendering = false;
 let pendingFrameBuffer = null;
+let frameRafScheduled = false;
 let framePaintWaiters = [];
+let wsFramesReceived = 0;
+let wsLastAckedFrame = 0;
+let wsLastAckSentMs = 0;
+
+function flushWsFrameAck(force = false) {
+  if (!ws || ws.readyState !== WebSocket.OPEN) return;
+  if (wsFramesReceived <= wsLastAckedFrame) return;
+  const now = performance.now();
+  if (!force && wsFramesReceived - wsLastAckedFrame < 2 && now - wsLastAckSentMs < 55) return;
+  wsLastAckedFrame = wsFramesReceived;
+  wsLastAckSentMs = now;
+  sendWsJson({ type: 'ack', n: wsFramesReceived });
+}
+
+function enqueueIncomingFrame(arrayBuffer) {
+  wsFramesReceived += 1;
+  // Overwrite any older un-painted burst frame immediately so TCP bursts NEVER play in fast-forward
+  pendingFrameBuffer = arrayBuffer;
+  flushWsFrameAck(false);
+  if (!frameRafScheduled) {
+    frameRafScheduled = true;
+    requestAnimationFrame(() => {
+      frameRafScheduled = false;
+      void drawLatestPendingFrame();
+    });
+  }
+}
 
 function waitForNextCanvasFrame(maxWaitMs = 55) {
   return new Promise((resolve) => {
@@ -576,42 +604,49 @@ function waitForNextCanvasFrame(maxWaitMs = 55) {
   });
 }
 
-async function drawJpegBuffer(arrayBuffer) {
-  pendingFrameBuffer = arrayBuffer;
-  if (frameRendering) return;
+async function drawLatestPendingFrame() {
+  if (frameRendering || !pendingFrameBuffer) return;
   frameRendering = true;
   try {
-    while (pendingFrameBuffer) {
-      const nextBuf = pendingFrameBuffer;
-      pendingFrameBuffer = null;
-      let bmp = null;
-      try {
-        const blob = new Blob([nextBuf], { type: 'image/jpeg' });
-        bmp = await createImageBitmap(blob);
-        if (avatarCanvas.width !== bmp.width || avatarCanvas.height !== bmp.height) {
-          avatarCanvas.width = bmp.width;
-          avatarCanvas.height = bmp.height;
-        }
-        avatarCtx.drawImage(bmp, 0, 0);
-        avatarCanvas.classList.add('live');
-        if (framePaintWaiters.length > 0) {
-          const waiters = framePaintWaiters.splice(0, framePaintWaiters.length);
-          for (const fn of waiters) fn();
-        }
-      } catch {
-        // Ignore single corrupted frame without breaking render loop
-      } finally {
-        if (bmp) {
-          try {
-            bmp.close();
-          } catch {
-            // ignore
-          }
+    // Decode and paint ONLY the newest frame received for this vsync tick
+    const nextBuf = pendingFrameBuffer;
+    pendingFrameBuffer = null;
+    let bmp = null;
+    try {
+      const blob = new Blob([nextBuf], { type: 'image/jpeg' });
+      bmp = await createImageBitmap(blob);
+      if (avatarCanvas.width !== bmp.width || avatarCanvas.height !== bmp.height) {
+        avatarCanvas.width = bmp.width;
+        avatarCanvas.height = bmp.height;
+      }
+      avatarCtx.drawImage(bmp, 0, 0);
+      avatarCanvas.classList.add('live');
+      if (framePaintWaiters.length > 0) {
+        const waiters = framePaintWaiters.splice(0, framePaintWaiters.length);
+        for (const fn of waiters) fn();
+      }
+    } catch {
+      // Ignore single corrupted frame without breaking render loop
+    } finally {
+      if (bmp) {
+        try {
+          bmp.close();
+        } catch {
+          // ignore
         }
       }
+      flushWsFrameAck(true);
     }
   } finally {
     frameRendering = false;
+    // If a newer frame arrived while decoding, schedule on the next vsync (never tight-loop fast-forward)
+    if (pendingFrameBuffer && !frameRafScheduled) {
+      frameRafScheduled = true;
+      requestAnimationFrame(() => {
+        frameRafScheduled = false;
+        void drawLatestPendingFrame();
+      });
+    }
   }
 }
 
@@ -692,12 +727,15 @@ function connectAvatarWs() {
 
       socket.onmessage = (ev) => {
         if (typeof ev.data !== 'string') {
-          void drawJpegBuffer(ev.data);
+          enqueueIncomingFrame(ev.data);
           return;
         }
         const msg = JSON.parse(ev.data);
         if (msg.type === 'ready') {
           wsConnectedAtMs = Date.now();
+          wsFramesReceived = 0;
+          wsLastAckedFrame = 0;
+          wsLastAckSentMs = 0;
           if (!settled) {
             settled = true;
             if (retryTimer) {
