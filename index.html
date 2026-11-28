@@ -111,7 +111,9 @@
           <div class="quiz-header">
             <div class="quiz-badges">
               <span class="quiz-cat" id="quiz-cat" data-icon="quiz">Quiz 23ª SNCT</span>
+              <span class="quiz-progress" id="quiz-progress">1/15</span>
               <span class="quiz-stars" id="quiz-stars" data-icon="star">0</span>
+              <span class="quiz-timer" id="quiz-timer">0.0s</span>
             </div>
             <div class="quiz-header-actions">
               <button
@@ -139,9 +141,10 @@
           </div>
 
           <div id="quiz-ranking-view" class="quiz-ranking-view hidden">
+            <div id="quiz-final-banner" class="quiz-final-banner hidden"></div>
             <div class="quiz-rank-head">
               <strong id="quiz-rank-title">Ranking do Dia • 23ª SNCT</strong>
-              <span id="quiz-rank-meta" class="quiz-rank-meta">Carregando...</span>
+              <span id="quiz-rank-meta" class="quiz-rank-meta">Acertos + Tempo</span>
             </div>
             <form id="quiz-rank-form" class="quiz-rank-form">
               <input
@@ -157,8 +160,11 @@
             <div id="quiz-rank-msg" class="quiz-rank-msg hidden"></div>
             <div id="quiz-rank-list" class="quiz-rank-list"></div>
             <div class="quiz-footer">
-              <span class="quiz-hint">Renova todo dia na SNCT</span>
-              <button id="quiz-rank-back-btn" class="quiz-skip" type="button">Voltar ao Quiz</button>
+              <span class="quiz-hint">Limite: 15 questões • Desempate por tempo</span>
+              <div class="quiz-header-actions">
+                <button id="quiz-new-run-btn" class="quiz-rank-save hidden" type="button">Novo Desafio</button>
+                <button id="quiz-rank-back-btn" class="quiz-skip" type="button">Voltar ao Quiz</button>
+              </div>
             </div>
           </div>
         </aside>

@@ -53,10 +53,10 @@ image = (
             "DATA_ROOT": "/cache/checkpoints/ditto_pytorch",
             "DEFAULT_PORTRAIT": "/app/public/sibem.jpg",
             "GAZE_FPS_TARGET": "25",
-            "IDLE_FPS_TARGET": "12",
-            "LIPSYNC_LEAD_SEC": "0.03",
-            "STREAM_MAX_DIM": "768",
-            "STREAM_JPEG_QUALITY": "82",
+            "IDLE_FPS_TARGET": "14",
+            "LIPSYNC_LEAD_SEC": "0.08",
+            "STREAM_MAX_DIM": "512",
+            "STREAM_JPEG_QUALITY": "70",
             "DITTO_SAMPLING_STEPS": "6",
             "PYTHONUNBUFFERED": "1",
         }
@@ -109,7 +109,7 @@ def _ensure_checkpoints():
 
 @app.function(
     image=image,
-    gpu=["H100", "L40S", "A100"],
+    gpu=["L40S", "A100"],
     memory=32768,
     timeout=3600,
     scaledown_window=300 if BOOTH_ALWAYS_ON else 35,

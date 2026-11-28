@@ -699,6 +699,7 @@ class SibemGazeEngine:
         blink_state: Optional[BlinkState] = None,
         source_frame_idx: int = 0,
         clip_name: Optional[str] = None,
+        jpeg_quality_override: Optional[int] = None,
     ) -> bytes:
         with self.render_lock:
             clip_frames = (
@@ -788,7 +789,9 @@ class SibemGazeEngine:
                 out_u8 = (out_t[0].permute(1, 2, 0) * 255.0).byte().cpu().numpy()
 
         bgr = cv2.cvtColor(out_u8, cv2.COLOR_RGB2BGR)
-        jpeg_quality = int(os.environ.get("STREAM_JPEG_QUALITY", "65"))
+        base_q = int(os.environ.get("STREAM_JPEG_QUALITY", "70"))
+        jpeg_quality = int(jpeg_quality_override) if jpeg_quality_override is not None else base_q
+        jpeg_quality = max(48, min(92, jpeg_quality))
         ok, buf = cv2.imencode(".jpg", bgr, [int(cv2.IMWRITE_JPEG_QUALITY), jpeg_quality])
         if not ok:
             raise RuntimeError("JPEG encode failed")
@@ -1093,8 +1096,10 @@ async def ws_stream(websocket: WebSocket):
         speech_t0 = 0.0
         job_dispatched_at = 0.0
         job_audio_playing = False
-        lipsync_lead_sec = float(os.environ.get("LIPSYNC_LEAD_SEC", "0.03"))
-        idle_fps_target = float(os.environ.get("IDLE_FPS_TARGET", "12.0"))
+        lipsync_lead_sec = float(os.environ.get("LIPSYNC_LEAD_SEC", "0.08"))
+        idle_fps_target = float(os.environ.get("IDLE_FPS_TARGET", "14.0"))
+        base_jpeg_q = int(os.environ.get("STREAM_JPEG_QUALITY", "70"))
+        adaptive_jpeg_q = base_jpeg_q
         last_gaze_ack = 0.0
         last_loop_t = time.perf_counter()
         slow_send_streak = 0
@@ -1106,6 +1111,20 @@ async def ws_stream(websocket: WebSocket):
         loop_pos = 0.0
         idle_dir = 1.0
         rest_hold_until = 0.0
+
+        def _interp_x_d(x0: dict, x1: dict, frac: float) -> dict:
+            if frac <= 0.001 or x0 is x1:
+                return x0
+            if frac >= 0.999:
+                return x1
+            out = {}
+            for k, v0 in x0.items():
+                v1 = x1.get(k)
+                if v1 is not None and k in ("exp", "pitch", "yaw", "roll", "t"):
+                    out[k] = v0 * (1.0 - frac) + v1 * frac
+                else:
+                    out[k] = v0
+            return out
 
         while not stop_flag.is_set():
             try:
@@ -1247,27 +1266,45 @@ async def ws_stream(websocket: WebSocket):
                                     drift = abs(target_t0 - speech_t0)
                                     speech_t0 = target_t0 if drift > 0.08 else (speech_t0 * 0.5 + target_t0 * 0.5)
 
-                        # Fallback if client did not send audio_sync (e.g. autoplay blocked or legacy client)
-                        if not job_audio_playing and not client_ended and (frame_t0 - job_dispatched_at) >= 0.65:
+                        # Soft start after 0.22s if audio_sync hasn't arrived yet (avoids late mouth onset on high-RTT Wi-Fi),
+                        # then audio_sync smoothly locks the exact millisecond as soon as it arrives.
+                        if not job_audio_playing and not client_ended and (frame_t0 - job_dispatched_at) >= 0.22:
                             job_audio_playing = True
                             speech_t0 = frame_t0
 
                         if not job_audio_playing and not client_ended:
                             # Wait cleanly with closed resting mouth until browser confirms audio onset
                             jpg = await asyncio.to_thread(
-                                engine._render_one_frame, None, None, gp, frame_t0, 1.0, react, sess.blink, src_fidx, render_clip
+                                engine._render_one_frame,
+                                None,
+                                None,
+                                gp,
+                                frame_t0,
+                                1.0,
+                                react,
+                                sess.blink,
+                                src_fidx,
+                                render_clip,
+                                adaptive_jpeg_q,
                             )
                         else:
                             elapsed = max(0.0, time.perf_counter() - speech_t0)
-                            fidx = int((elapsed + lipsync_lead_sec) * 25.0)
+                            f_float = (elapsed + lipsync_lead_sec) * 25.0
+                            i0 = max(0, int(math.floor(f_float)))
+                            frac = f_float - i0
                             with active_job["lock"]:
                                 cur_len = len(active_job["x_d_info_list"])
                                 job_done = active_job["done"]
-                                x_d_frame = (
-                                    active_job["x_d_info_list"][fidx]
-                                    if fidx < cur_len
-                                    else (active_job["x_d_info_list"][-1] if cur_len > 0 else None)
-                                )
+                                if cur_len == 0:
+                                    x_d_frame = None
+                                elif i0 >= cur_len - 1:
+                                    x_d_frame = active_job["x_d_info_list"][-1]
+                                else:
+                                    x_d_frame = _interp_x_d(
+                                        active_job["x_d_info_list"][i0],
+                                        active_job["x_d_info_list"][i0 + 1],
+                                        frac,
+                                    )
 
                             finished = (
                                 client_ended
@@ -1299,15 +1336,45 @@ async def ws_stream(websocket: WebSocket):
                                             "mime": "audio/mpeg",
                                         }
                                         jpg = await asyncio.to_thread(
-                                            engine._render_one_frame, None, None, gp, frame_t0, 1.0, react, sess.blink, src_fidx, render_clip
+                                            engine._render_one_frame,
+                                            None,
+                                            None,
+                                            gp,
+                                            frame_t0,
+                                            1.0,
+                                            react,
+                                            sess.blink,
+                                            src_fidx,
+                                            render_clip,
+                                            adaptive_jpeg_q,
                                         )
                                     except queue.Empty:
                                         jpg = await asyncio.to_thread(
-                                            engine._render_one_frame, None, None, gp, frame_t0, 1.0, react, sess.blink, src_fidx, render_clip
+                                            engine._render_one_frame,
+                                            None,
+                                            None,
+                                            gp,
+                                            frame_t0,
+                                            1.0,
+                                            react,
+                                            sess.blink,
+                                            src_fidx,
+                                            render_clip,
+                                            adaptive_jpeg_q,
                                         )
                                 else:
                                     jpg = await asyncio.to_thread(
-                                        engine._render_one_frame, None, None, gp, frame_t0, 1.0, react, sess.blink, src_fidx, render_clip
+                                        engine._render_one_frame,
+                                        None,
+                                        None,
+                                        gp,
+                                        frame_t0,
+                                        1.0,
+                                        react,
+                                        sess.blink,
+                                        src_fidx,
+                                        render_clip,
+                                        adaptive_jpeg_q,
                                     )
                             else:
                                 fade_in = min(1.0, (elapsed * 25.0 + 1.5) / 2.0)
@@ -1328,20 +1395,40 @@ async def ws_stream(websocket: WebSocket):
                                     sess.blink,
                                     src_fidx,
                                     render_clip,
+                                    adaptive_jpeg_q,
                                 )
                 else:
                     jpg = await asyncio.to_thread(
-                        engine._render_one_frame, None, None, gp, frame_t0, 1.0, react, sess.blink, src_fidx, render_clip
+                        engine._render_one_frame,
+                        None,
+                        None,
+                        gp,
+                        frame_t0,
+                        1.0,
+                        react,
+                        sess.blink,
+                        src_fidx,
+                        render_clip,
+                        adaptive_jpeg_q,
                     )
 
-                send_timeout = 1.5 if pending_speech_start is not None else 0.35
+                send_timeout = 1.5 if pending_speech_start is not None else 0.30
+                send_t0 = time.perf_counter()
                 try:
                     await asyncio.wait_for(websocket.send_bytes(jpg), timeout=send_timeout)
+                    send_dt = time.perf_counter() - send_t0
                     slow_send_streak = 0
+                    # Dynamically step down JPEG quality when Wi-Fi slows down so TCP never builds a lag queue
+                    if send_dt > 0.025:
+                        adaptive_jpeg_q = max(54, adaptive_jpeg_q - 6)
+                    elif send_dt < 0.010 and adaptive_jpeg_q < base_jpeg_q:
+                        adaptive_jpeg_q = min(base_jpeg_q, adaptive_jpeg_q + 2)
                 except asyncio.TimeoutError:
                     slow_send_streak += 1
+                    adaptive_jpeg_q = max(54, adaptive_jpeg_q - 10)
                     if pending_speech_start is not None:
-                        speech_t0 = time.perf_counter()
+                        job_dispatched_at = time.perf_counter()
+                        speech_t0 = job_dispatched_at
                         await asyncio.wait_for(websocket.send_json(pending_speech_start), timeout=2.0)
                     if slow_send_streak >= 12:
                         print(f"[ws_stream] Backpressure timeout ({slow_send_streak} frames), closing socket cleanly.")
