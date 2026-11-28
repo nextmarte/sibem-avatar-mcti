@@ -122,7 +122,9 @@ const clientSessionId =
     : `s_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
 
 const PAGE_BOOT_MS = Date.now();
-const VISION_FORCE_CPU = new URLSearchParams(window.location.search).get('vision') === 'cpu';
+const URL_PARAMS = new URLSearchParams(window.location.search);
+const VISION_FORCE_CPU = URL_PARAMS.get('vision') === 'cpu';
+const BARGE_IN_ENABLED = URL_PARAMS.get('bargein') !== '0';
 
 let ws = null;
 let wsConnectedAtMs = 0;
@@ -427,6 +429,7 @@ function stopAudioPlayback() {
 
 function finishSpeakingUi() {
   if (activeAudio || audioQueue.length > 0) return;
+  stopBargeInWatch();
   speaking = false;
   lastSpeakEndedMs = Date.now();
   interruptBtn.classList.add('hidden');
@@ -445,11 +448,87 @@ function scheduleMicRestart(delayMs = 480) {
     updatePttUi();
     return;
   }
-  if (!liveMode || micPaused || busy || speaking) return;
+  if (!liveMode || micPaused || busy || speaking || quizViewMode === 'lobby') return;
   micRestartTimer = setTimeout(() => {
     micRestartTimer = null;
     ensureLiveMicRunning();
   }, delayMs);
+}
+
+let speakStartedAtMs = 0;
+let bargeInTimerId = null;
+let bargeInSpeechStartMs = 0;
+
+function stopBargeInWatch() {
+  if (bargeInTimerId) {
+    clearTimeout(bargeInTimerId);
+    bargeInTimerId = null;
+  }
+  bargeInSpeechStartMs = 0;
+}
+
+function triggerVoiceBargeIn(rms = 0) {
+  stopBargeInWatch();
+  stopAudioPlayback();
+  speaking = false;
+  lastSpeakEndedMs = 0;
+  interruptBtn.classList.add('hidden');
+  sendWsJson({ type: 'interrupt' });
+  void fetch('/api/interrupt', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ sessionId: clientSessionId }),
+  }).catch(() => {});
+  setUiState('ready', 'Ouvindo você');
+  reportClientEvent(
+    'barge_in_voice',
+    { rms: Number(rms.toFixed(4)), floor: Number(vadNoiseFloor.toFixed(4)) },
+    'info',
+  );
+  vadLastVoiceMs = Date.now();
+  void startScribeRecording({ isPtt: false }).then(() => {
+    startScribeVadLoop();
+  });
+}
+
+function startBargeInWatch() {
+  stopBargeInWatch();
+  if (!BARGE_IN_ENABLED || !liveMode || pttMode || micPaused || !canUseScribeStt()) return;
+  if (!micAnalyser || !micTimeData) return;
+
+  const step = () => {
+    bargeInTimerId = null;
+    if (!speaking || !liveMode || pttMode || micPaused || !micAnalyser || !micTimeData) {
+      bargeInSpeechStartMs = 0;
+      return;
+    }
+    if (busy || quizViewMode === 'lobby' || Date.now() - speakStartedAtMs < 500) {
+      bargeInSpeechStartMs = 0;
+      bargeInTimerId = setTimeout(step, 80);
+      return;
+    }
+    micAnalyser.getFloatTimeDomainData(micTimeData);
+    let sumSq = 0;
+    for (let i = 0; i < micTimeData.length; i += 1) {
+      const v = micTimeData[i];
+      sumSq += v * v;
+    }
+    const rms = Math.sqrt(sumSq / micTimeData.length);
+    const now = Date.now();
+    // Calibrated for headset mic: ignores distant booth chatter & clicks, triggers cleanly on near-field speech
+    const bargeThreshold = Math.max(0.050, vadNoiseFloor * 3.0);
+    if (rms >= bargeThreshold) {
+      if (!bargeInSpeechStartMs) bargeInSpeechStartMs = now;
+      else if (now - bargeInSpeechStartMs >= 240) {
+        triggerVoiceBargeIn(rms);
+        return;
+      }
+    } else {
+      bargeInSpeechStartMs = 0;
+    }
+    bargeInTimerId = setTimeout(step, 75);
+  };
+  bargeInTimerId = setTimeout(step, 200);
 }
 
 async function startNextQueuedSpeech({ isFreshStart = false } = {}) {
@@ -461,9 +540,11 @@ async function startNextQueuedSpeech({ isFreshStart = false } = {}) {
   audio._speechId = speechId;
   activeAudio = audio;
   speaking = true;
+  if (isFreshStart) speakStartedAtMs = Date.now();
   interruptBtn.classList.remove('hidden');
   setUiState('speaking', 'Falando');
   stopLiveMic();
+  startBargeInWatch();
 
   let settledAudio = false;
   const settleAudio = (reason = 'ended') => {
@@ -2307,18 +2388,20 @@ function finishScribeRecording() {
 }
 
 function startScribeVadLoop() {
-  if (vadLoopId || !liveMode || pttMode || micPaused || busy || speaking || !canUseScribeStt()) return;
+  if (vadLoopId || !liveMode || pttMode || micPaused || busy || speaking || quizViewMode === 'lobby' || !canUseScribeStt()) return;
   void (async () => {
     try {
       await ensureScribeMicStream();
       if (micAudioCtx && micAudioCtx.state === 'suspended') {
         await micAudioCtx.resume().catch(() => {});
       }
-      if (!liveMode || pttMode || micPaused || busy || speaking || vadLoopId) return;
-      micStateEl.innerHTML = withIcon('mic', 'Pode falar (escuta HD ativa)...', 'sb-icon-sm');
+      if (!liveMode || pttMode || micPaused || busy || speaking || quizViewMode === 'lobby' || vadLoopId) return;
+      if (!scribeRecorder || scribeRecorder.state !== 'recording') {
+        micStateEl.innerHTML = withIcon('mic', 'Pode falar (escuta HD ativa)...', 'sb-icon-sm');
+      }
       let lastCheck = 0;
       const tick = (ts) => {
-        if (!liveMode || pttMode || micPaused || busy || speaking || !micAnalyser) {
+        if (!liveMode || pttMode || micPaused || busy || speaking || quizViewMode === 'lobby' || !micAnalyser) {
           vadLoopId = null;
           return;
         }
@@ -2377,6 +2460,7 @@ function startScribeVadLoop() {
 }
 
 function stopLiveMic() {
+  stopBargeInWatch();
   clearSpeechCommitTimer();
   stopScribeVadLoop();
   abortScribeRecorder();
@@ -2404,6 +2488,7 @@ function stopLiveMic() {
 }
 
 function ensureLiveMicRunning() {
+  if (quizViewMode === 'lobby') return;
   if (canUseScribeStt()) {
     if (!liveMode || micPaused || busy || speaking) return;
     if (pttMode) {
@@ -2625,9 +2710,14 @@ function isTypingInField(target) {
 }
 
 window.addEventListener('keydown', (ev) => {
-  if (!pttMode || ev.code !== 'Space' || ev.repeat || isTypingInField(ev.target)) return;
-  ev.preventDefault();
-  startPttCapture();
+  if (ev.code !== 'Space' || ev.repeat || isTypingInField(ev.target)) return;
+  if (pttMode) {
+    ev.preventDefault();
+    startPttCapture();
+  } else if (speaking && liveMode && !busy) {
+    ev.preventDefault();
+    triggerVoiceBargeIn(0.1);
+  }
 });
 
 window.addEventListener('keyup', (ev) => {
@@ -2709,6 +2799,7 @@ function setQuizPanelMode(mode) {
   if (mode === 'closed') {
     if (quizPanel) quizPanel.classList.add('hidden');
     if (quizBtn) quizBtn.classList.remove('active');
+    if (liveMode && !busy && !speaking && !micPaused) scheduleMicRestart(300);
     return;
   }
 
@@ -2734,6 +2825,7 @@ function setQuizPanelMode(mode) {
   if (quizNewRunBtn) quizNewRunBtn.classList.toggle('hidden', !quizFinishedState);
 
   if (mode === 'lobby') {
+    stopLiveMic();
     if (quizCatEl) quizCatEl.innerHTML = withIcon('quiz', 'Quiz 23ª SNCT', 'sb-icon-sm');
     if (quizFinalBanner) quizFinalBanner.classList.add('hidden');
     if (quizRankMsg) quizRankMsg.classList.add('hidden');

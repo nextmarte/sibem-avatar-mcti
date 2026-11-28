@@ -223,6 +223,9 @@ function getDailyRankingPath(dateBr) {
 
 function sortRankingEntries(entries) {
   return [...entries].sort((a, b) => {
+    const compA = a.completed === true || (a.answered || 0) >= QUIZ_MAX_QUESTIONS ? 1 : 0;
+    const compB = b.completed === true || (b.answered || 0) >= QUIZ_MAX_QUESTIONS ? 1 : 0;
+    if (compB !== compA) return compB - compA;
     if (b.stars !== a.stars) return b.stars - a.stars;
     const ta = Number.isFinite(a.totalResponseMs) && a.totalResponseMs > 0 ? a.totalResponseMs : Number.MAX_SAFE_INTEGER;
     const tb = Number.isFinite(b.totalResponseMs) && b.totalResponseMs > 0 ? b.totalResponseMs : Number.MAX_SAFE_INTEGER;
@@ -282,9 +285,12 @@ function getDailyRankingPayload(runId = '', isNewRecord = false) {
   };
 }
 
-function beatsDailyLeader(prevLeader, runId, stars, totalResponseMs) {
-  if (!prevLeader) return stars >= 3;
+function beatsDailyLeader(prevLeader, runId, stars, totalResponseMs, completed = false) {
+  if (!prevLeader) return completed ? stars >= 1 : stars >= 3;
   if (prevLeader.runId === runId) return false;
+  const prevComp = prevLeader.completed === true || (prevLeader.answered || 0) >= QUIZ_MAX_QUESTIONS;
+  if (prevComp && !completed) return false;
+  if (completed && !prevComp) return stars >= 1;
   if (stars > prevLeader.stars) return true;
   if (stars === prevLeader.stars && totalResponseMs > 0) {
     const prevMs = Number.isFinite(prevLeader.totalResponseMs) && prevLeader.totalResponseMs > 0
@@ -306,7 +312,7 @@ function upsertDailyQuizScore({ runId, name, stars, answered, totalResponseMs = 
   const dateBr = getBrDateString();
   const entries = getDailyRankingEntries(dateBr);
   const prevLeader = entries[0] || null;
-  const isNewRecord = beatsDailyLeader(prevLeader, runId, safeStars, safeTotalMs);
+  const isNewRecord = beatsDailyLeader(prevLeader, runId, safeStars, safeTotalMs, safeAnswered >= QUIZ_MAX_QUESTIONS);
 
   const now = new Date();
   const clock = getBrasiliaClock(now);

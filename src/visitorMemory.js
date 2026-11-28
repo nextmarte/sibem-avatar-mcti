@@ -5,7 +5,7 @@
 
 const NOT_NAMES = new Set([
   'sim', 'nao', 'não', 'oi', 'ola', 'olá', 'tudo', 'bem', 'bom', 'boa', 'dia', 'tarde', 'noite',
-  'legal', 'obrigado', 'obrigada', 'sibem', 'mcti', 'uff', 'lei', 'formpd', 'projeto', 'projetos',
+  'legal', 'obrigado', 'obrigada', 'sibem', 'simbem', 'cibem', 'sybem', 'mcti', 'uff', 'lei', 'formpd', 'projeto', 'projetos',
   'empresa', 'empresas', 'quero', 'queria', 'gostaria', 'saber', 'como', 'qual', 'quais', 'quem', 'onde',
   'quando', 'quanto', 'porque', 'por', 'que', 'sobre', 'voce', 'você', 'ela', 'ele', 'eles', 'elas',
   'eu', 'tu', 'nos', 'nós', 'me', 'te', 'se', 'lhe', 'isso', 'isto', 'aqui', 'ali', 'la', 'lá',
