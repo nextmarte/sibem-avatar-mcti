@@ -1106,10 +1106,10 @@ async def ws_stream(websocket: WebSocket):
         job_dispatched_at = 0.0
         job_audio_playing = False
         lipsync_lead_sec = float(os.environ.get("LIPSYNC_LEAD_SEC", "0.08"))
-        idle_fps_target = float(os.environ.get("IDLE_FPS_TARGET", "14.0"))
-        base_jpeg_q = int(os.environ.get("STREAM_JPEG_QUALITY", "70"))
+        idle_fps_target = float(os.environ.get("IDLE_FPS_TARGET", "25.0"))
+        base_jpeg_q = int(os.environ.get("STREAM_JPEG_QUALITY", "72"))
         adaptive_jpeg_q = base_jpeg_q
-        max_in_flight = int(os.environ.get("MAX_IN_FLIGHT_FRAMES", "5"))
+        max_in_flight = int(os.environ.get("MAX_IN_FLIGHT_FRAMES", "32"))
         frames_sent = 0
         last_gaze_ack = 0.0
         last_loop_t = time.perf_counter()
@@ -1167,19 +1167,18 @@ async def ws_stream(websocket: WebSocket):
                     except queue.Empty:
                         active_job = None
 
-                # Sliding-window flow control: never stuff stale frames into TCP when Wi-Fi stalls.
-                # Pause rendering until browser ACKs arrive so recovery jumps straight to live real-time frame!
+                # Wide-window stall guard (32 frames ≈ 1.28s): never throttles normal 150-450ms cross-continent RTT,
+                # only pauses if Wi-Fi actually freezes for >1s so TCP doesn't pile up stale frames.
                 if (
                     pending_speech_start is None
                     and sess.client_ack_seen
                     and (frames_sent - sess.client_acked_frames) >= max_in_flight
                 ):
-                    if (frame_t0 - sess.last_client_ack_at) < 1.8:
-                        adaptive_jpeg_q = max(54, adaptive_jpeg_q - 4)
-                        await asyncio.sleep(0.02)
+                    if (frame_t0 - sess.last_client_ack_at) < 2.0:
+                        await asyncio.sleep(0.025)
                         continue
-                    # Safety valve if an ACK packet was delayed >1.8s: allow 1 probe frame to resync window
-                    sess.client_acked_frames = frames_sent - max(0, max_in_flight - 1)
+                    # Safety valve if ACK packets were delayed >2.0s: advance window to allow probing
+                    sess.client_acked_frames = frames_sent - max(0, max_in_flight - 4)
 
                 if engine.is_video and engine.gesture_clips:
                     clip_frames = engine.gesture_clips.get(active_clip) or engine.frames_gpu
@@ -1444,10 +1443,10 @@ async def ws_stream(websocket: WebSocket):
                     frames_sent += 1
                     send_dt = time.perf_counter() - send_t0
                     slow_send_streak = 0
-                    # Dynamically step down JPEG quality when Wi-Fi slows down so TCP never builds a lag queue
-                    if send_dt > 0.025 or (sess.client_ack_seen and (frames_sent - sess.client_acked_frames) >= max_in_flight - 1):
-                        adaptive_jpeg_q = max(54, adaptive_jpeg_q - 4)
-                    elif send_dt < 0.010 and adaptive_jpeg_q < base_jpeg_q:
+                    # Dynamically step down JPEG quality only on genuine socket backpressure
+                    if send_dt > 0.045:
+                        adaptive_jpeg_q = max(58, adaptive_jpeg_q - 4)
+                    elif send_dt < 0.015 and adaptive_jpeg_q < base_jpeg_q:
                         adaptive_jpeg_q = min(base_jpeg_q, adaptive_jpeg_q + 2)
                 except asyncio.TimeoutError:
                     slow_send_streak += 1

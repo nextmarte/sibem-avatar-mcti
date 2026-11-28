@@ -884,7 +884,7 @@
     "question": "Se uma fábrica só mudar a cor da caixa de um suco sem mudar a fórmula nem a tecnologia, isso conta como pesquisa na Lei do Bem? Verdadeiro ou falso?",
     "answer": "Falso",
     "funFact": "Trocar só a embalagem ou a cor é rotina comercial; a Lei do Bem pede desafio científico ou tecnológico real.",
-    "shortQuestion": "Se uma fábrica só mudar a cor da caixa de um suco sem mudar a fórmula nem a tecnologia, isso conta como pesquisa na Lei do Bem??",
+    "shortQuestion": "Se uma fábrica só mudar a cor da caixa de um suco sem mudar a fórmula nem a tecnologia, isso conta como pesquisa na Lei do Bem?",
     "options": [
       {
         "key": "V",
@@ -961,5 +961,2272 @@
       }
     ],
     "correctKey": "C"
+  },
+  {
+    "id": "cd_jaqueline_goes",
+    "category": "Ciência Delas",
+    "question": "A biomédica brasileira Jaqueline Goes liderou a equipe que fez qual feito histórico em 2020? A, inventou a urna eletrônica; B, construiu o primeiro satélite baiano; ou C, sequenciou o genoma do coronavírus no Brasil em 48 horas?",
+    "answer": "C, sequenciou o genoma do coronavírus no Brasil em 48 horas",
+    "funFact": "Jaqueline Goes e Ester Sabino lideraram o sequenciamento do primeiro caso de COVID-19 no Brasil em tempo recorde.",
+    "shortQuestion": "A biomédica brasileira Jaqueline Goes liderou a equipe que fez qual feito histórico em 2020?",
+    "options": [
+      {
+        "key": "A",
+        "label": "inventou a urna eletrônica"
+      },
+      {
+        "key": "B",
+        "label": "construiu o primeiro satélite baiano"
+      },
+      {
+        "key": "C",
+        "label": "sequenciou o genoma do coronavírus no Brasil em 48 horas"
+      }
+    ],
+    "correctKey": "C"
+  },
+  {
+    "id": "cd_marcia_barbosa",
+    "category": "Ciência Delas",
+    "question": "A física brasileira Márcia Barbosa ganhou destaque mundial estudando as anomalias de qual substância? A, do mercúrio; B, da água; ou C, do petróleo?",
+    "answer": "B, da água",
+    "funFact": "Márcia Barbosa estuda dezenas de propriedades estranhas da água, como ela ficar menos densa quando congela.",
+    "shortQuestion": "A física brasileira Márcia Barbosa ganhou destaque mundial estudando as anomalias de qual substância?",
+    "options": [
+      {
+        "key": "A",
+        "label": "do mercúrio"
+      },
+      {
+        "key": "B",
+        "label": "da água"
+      },
+      {
+        "key": "C",
+        "label": "do petróleo"
+      }
+    ],
+    "correctKey": "B"
+  },
+  {
+    "id": "cd_johanna_dobereiner",
+    "category": "Ciência Delas",
+    "question": "A agrônoma Johanna Döbereiner revolucionou a agricultura brasileira descobrindo como substituir adubo químico usando o quê? A, espelhos solares; B, bactérias fixadoras de nitrogênio; ou C, chuva artificial?",
+    "answer": "B, bactérias fixadoras de nitrogênio",
+    "funFact": "As bactérias estudadas por Johanna Döbereiner na Embrapa economizam bilhões de dólares por ano em fertilizantes na soja brasileira.",
+    "shortQuestion": "A agrônoma Johanna Döbereiner revolucionou a agricultura brasileira descobrindo como substituir adubo químico usando o quê?",
+    "options": [
+      {
+        "key": "A",
+        "label": "espelhos solares"
+      },
+      {
+        "key": "B",
+        "label": "bactérias fixadoras de nitrogênio"
+      },
+      {
+        "key": "C",
+        "label": "chuva artificial"
+      }
+    ],
+    "correctKey": "B"
+  },
+  {
+    "id": "cd_enedina_marques",
+    "category": "Ciência Delas",
+    "question": "Quem foi a primeira mulher negra a se formar em Engenharia Civil no Brasil, em 1945? A, Enedina Alves Marques; B, Nise da Silveira; ou C, Bertha Lutz?",
+    "answer": "A, Enedina Alves Marques",
+    "funFact": "Enedina Alves Marques se formou no Paraná e participou de grandes obras, como a Usina Hidrelétrica Capivari-Cachoeira.",
+    "shortQuestion": "Quem foi a primeira mulher negra a se formar em Engenharia Civil no Brasil, em 1945?",
+    "options": [
+      {
+        "key": "A",
+        "label": "Enedina Alves Marques"
+      },
+      {
+        "key": "B",
+        "label": "Nise da Silveira"
+      },
+      {
+        "key": "C",
+        "label": "Bertha Lutz"
+      }
+    ],
+    "correctKey": "A"
+  },
+  {
+    "id": "cd_bertha_lutz",
+    "category": "Ciência Delas",
+    "question": "Além de bióloga pesquisadora do Museu Nacional, Bertha Lutz teve papel decisivo em qual conquista no Brasil? A, o direito ao voto feminino; B, a construção de Brasília; ou C, a criação da televisão?",
+    "answer": "A, o direito ao voto feminino",
+    "funFact": "Bertha Lutz uniu a pesquisa em zoologia à luta histórica que garantiu o voto das mulheres no Brasil em 1932.",
+    "shortQuestion": "Além de bióloga pesquisadora do Museu Nacional, Bertha Lutz teve papel decisivo em qual conquista no Brasil?",
+    "options": [
+      {
+        "key": "A",
+        "label": "o direito ao voto feminino"
+      },
+      {
+        "key": "B",
+        "label": "a construção de Brasília"
+      },
+      {
+        "key": "C",
+        "label": "a criação da televisão"
+      }
+    ],
+    "correctKey": "A"
+  },
+  {
+    "id": "cd_nise_silveira",
+    "category": "Ciência Delas",
+    "question": "A médica psiquiatra brasileira Nise da Silveira revolucionou a saúde mental ao substituir tratamentos agressivos pelo quê? A, cirurgias robóticas; B, realidade virtual; ou C, arte, pintura e afeto com animais?",
+    "answer": "C, arte, pintura e afeto com animais",
+    "funFact": "Nise da Silveira criou o Museu de Imagens do Inconsciente no Rio de Janeiro e mostrou a força terapêutica da arte e dos animais.",
+    "shortQuestion": "A médica psiquiatra brasileira Nise da Silveira revolucionou a saúde mental ao substituir tratamentos agressivos pelo quê?",
+    "options": [
+      {
+        "key": "A",
+        "label": "cirurgias robóticas"
+      },
+      {
+        "key": "B",
+        "label": "realidade virtual"
+      },
+      {
+        "key": "C",
+        "label": "arte, pintura e afeto com animais"
+      }
+    ],
+    "correctKey": "C"
+  },
+  {
+    "id": "cd_marie_curie",
+    "category": "Ciência Delas",
+    "question": "Marie Curie entrou para a história por ser a primeira pessoa a ganhar o Prêmio Nobel em quantas áreas científicas diferentes? A, em quatro áreas; B, em duas áreas: Física e Química; ou C, em uma área?",
+    "answer": "B, em duas áreas: Física e Química",
+    "funFact": "Marie Curie descobriu o polônio e o rádio, cunhou o termo radioatividade e venceu dois Nobéis em ciências distintas.",
+    "shortQuestion": "Marie Curie entrou para a história por ser a primeira pessoa a ganhar o Prêmio Nobel em quantas áreas científicas diferentes?",
+    "options": [
+      {
+        "key": "A",
+        "label": "em quatro áreas"
+      },
+      {
+        "key": "B",
+        "label": "em duas áreas: Física e Química"
+      },
+      {
+        "key": "C",
+        "label": "em uma área"
+      }
+    ],
+    "correctKey": "B"
+  },
+  {
+    "id": "cd_ada_lovelace",
+    "category": "Ciência Delas",
+    "question": "No século dezenove, a matemática Ada Lovelace escreveu o que muitos consideram o primeiro o quê da história? A, primeiro telefone celular; B, primeiro avião a jato; ou C, primeiro algoritmo de computador?",
+    "answer": "C, primeiro algoritmo de computador",
+    "funFact": "Ada Lovelace escreveu um algoritmo para a Máquina Analítica de Charles Babbage e previu que computadores iriam além de contas.",
+    "shortQuestion": "No século dezenove, a matemática Ada Lovelace escreveu o que muitos consideram o primeiro o quê da história?",
+    "options": [
+      {
+        "key": "A",
+        "label": "primeiro telefone celular"
+      },
+      {
+        "key": "B",
+        "label": "primeiro avião a jato"
+      },
+      {
+        "key": "C",
+        "label": "primeiro algoritmo de computador"
+      }
+    ],
+    "correctKey": "C"
+  },
+  {
+    "id": "cd_katherine_johnson",
+    "category": "Ciência Delas",
+    "question": "A matemática da NASA Katherine Johnson foi essencial para qual marco histórico? A, inventar o microscópio; B, descobrir a penicilina; ou C, calcular as trajetórias das missões Mercury e Apollo até a Lua?",
+    "answer": "C, calcular as trajetórias das missões Mercury e Apollo até a Lua",
+    "funFact": "Os cálculos orbitais de Katherine Johnson eram tão precisos que o astronauta John Glenn pediu que ela revisasse os números do computador.",
+    "shortQuestion": "A matemática da NASA Katherine Johnson foi essencial para qual marco histórico?",
+    "options": [
+      {
+        "key": "A",
+        "label": "inventar o microscópio"
+      },
+      {
+        "key": "B",
+        "label": "descobrir a penicilina"
+      },
+      {
+        "key": "C",
+        "label": "calcular as trajetórias das missões Mercury e Apollo até a Lua"
+      }
+    ],
+    "correctKey": "C"
+  },
+  {
+    "id": "cd_rosalind_franklin",
+    "category": "Ciência Delas",
+    "question": "A famosa Fotografia 51, feita por Rosalind Franklin com raios X, foi decisiva para revelar a estrutura de quê? A, da dupla hélice do DNA; B, dos anéis de Saturno; ou C, do núcleo da Terra?",
+    "answer": "A, da dupla hélice do DNA",
+    "funFact": "As imagens de difração de raios X de Rosalind Franklin mostraram o formato em hélice da molécula da vida.",
+    "shortQuestion": "A famosa Fotografia 51, feita por Rosalind Franklin com raios X, foi decisiva para revelar a estrutura de quê?",
+    "options": [
+      {
+        "key": "A",
+        "label": "da dupla hélice do DNA"
+      },
+      {
+        "key": "B",
+        "label": "dos anéis de Saturno"
+      },
+      {
+        "key": "C",
+        "label": "do núcleo da Terra"
+      }
+    ],
+    "correctKey": "A"
+  },
+  {
+    "id": "cd_grace_hopper",
+    "category": "Ciência Delas",
+    "question": "A cientista da computação Grace Hopper ajudou a criar o primeiro compilador e popularizou qual expressão da tecnologia? A, nuvem chuvosa; B, bug de computador; ou C, tela azul?",
+    "answer": "B, bug de computador",
+    "funFact": "Grace Hopper também inspirou a linguagem COBOL e defendia que programar deveria usar palavras próximas da língua humana.",
+    "shortQuestion": "A cientista da computação Grace Hopper ajudou a criar o primeiro compilador e popularizou qual expressão da tecnologia?",
+    "options": [
+      {
+        "key": "A",
+        "label": "nuvem chuvosa"
+      },
+      {
+        "key": "B",
+        "label": "bug de computador"
+      },
+      {
+        "key": "C",
+        "label": "tela azul"
+      }
+    ],
+    "correctKey": "B"
+  },
+  {
+    "id": "cd_hedy_lamarr",
+    "category": "Ciência Delas",
+    "question": "A atriz e inventora Hedy Lamarr co-patenteou o salto de frequência, base para quais tecnologias modernas? A, lâmpadas incandescentes; B, Wi-Fi, Bluetooth e GPS; ou C, motores a vapor?",
+    "answer": "B, Wi-Fi, Bluetooth e GPS",
+    "funFact": "Hedy Lamarr e George Antheil criaram um sistema de rádio que trocava de frequência para evitar interferências.",
+    "shortQuestion": "A atriz e inventora Hedy Lamarr co-patenteou o salto de frequência, base para quais tecnologias modernas?",
+    "options": [
+      {
+        "key": "A",
+        "label": "lâmpadas incandescentes"
+      },
+      {
+        "key": "B",
+        "label": "Wi-Fi, Bluetooth e GPS"
+      },
+      {
+        "key": "C",
+        "label": "motores a vapor"
+      }
+    ],
+    "correctKey": "B"
+  },
+  {
+    "id": "cd_margaret_hamilton",
+    "category": "Ciência Delas",
+    "question": "Verdadeiro ou falso: Margaret Hamilton liderou a equipe de software que evitou que a nave Apollo 11 abortasse o pouso na Lua?",
+    "answer": "Verdadeiro",
+    "funFact": "O software da Apollo 11 projetado pela equipe de Margaret Hamilton priorizou tarefas críticas quando um alarme disparou no pouso.",
+    "shortQuestion": "Margaret Hamilton liderou a equipe de software que evitou que a nave Apollo 11 abortasse o pouso na Lua?",
+    "options": [
+      {
+        "key": "V",
+        "label": "Verdadeiro"
+      },
+      {
+        "key": "F",
+        "label": "Falso"
+      }
+    ],
+    "correctKey": "V"
+  },
+  {
+    "id": "cd_katie_bouman",
+    "category": "Ciência Delas",
+    "question": "Verdadeiro ou falso: a cientista da computação Katie Bouman ajudou a desenvolver algoritmos usados para gerar a primeira imagem de um buraco negro?",
+    "answer": "Verdadeiro",
+    "funFact": "O projeto Event Horizon Telescope reuniu cientistas do mundo inteiro para transformar terabytes de dados em imagem em 2019.",
+    "shortQuestion": "A cientista da computação Katie Bouman ajudou a desenvolver algoritmos usados para gerar a primeira imagem de um buraco negro?",
+    "options": [
+      {
+        "key": "V",
+        "label": "Verdadeiro"
+      },
+      {
+        "key": "F",
+        "label": "Falso"
+      }
+    ],
+    "correctKey": "V"
+  },
+  {
+    "id": "cd_sonja_ashauer",
+    "category": "Ciência Delas",
+    "question": "Verdadeiro ou falso: Sonja Ashauer foi a primeira mulher brasileira a concluir doutorado em Física?",
+    "answer": "Verdadeiro",
+    "funFact": "Sonja Ashauer fez doutorado na Universidade de Cambridge nos anos 1940 sob orientação de Paul Dirac, prêmio Nobel de Física.",
+    "shortQuestion": "Sonja Ashauer foi a primeira mulher brasileira a concluir doutorado em Física?",
+    "options": [
+      {
+        "key": "V",
+        "label": "Verdadeiro"
+      },
+      {
+        "key": "F",
+        "label": "Falso"
+      }
+    ],
+    "correctKey": "V"
+  },
+  {
+    "id": "cd_jennifer_doudna",
+    "category": "Ciência Delas",
+    "question": "Verdadeiro ou falso: Jennifer Doudna e Emmanuelle Charpentier ganharam o Nobel de Química por desenvolverem a tesoura genética CRISPR?",
+    "answer": "Verdadeiro",
+    "funFact": "A técnica CRISPR-Cas9 permite editar trechos específicos do DNA com precisão revolucionária na medicina e na agricultura.",
+    "shortQuestion": "Jennifer Doudna e Emmanuelle Charpentier ganharam o Nobel de Química por desenvolverem a tesoura genética CRISPR?",
+    "options": [
+      {
+        "key": "V",
+        "label": "Verdadeiro"
+      },
+      {
+        "key": "F",
+        "label": "Falso"
+      }
+    ],
+    "correctKey": "V"
+  },
+  {
+    "id": "cd_vera_rubin",
+    "category": "Ciência Delas",
+    "question": "Verdadeiro ou falso: a astrônoma Vera Rubin provou que toda a massa das galáxias é feita apenas de estrelas brilhantes visíveis?",
+    "answer": "Falso",
+    "funFact": "Vera Rubin mostrou o oposto: estrelas na borda das galáxias giravam rápido demais, trazendo evidências decisivas da matéria escura.",
+    "shortQuestion": "A astrônoma Vera Rubin provou que toda a massa das galáxias é feita apenas de estrelas brilhantes visíveis?",
+    "options": [
+      {
+        "key": "V",
+        "label": "Verdadeiro"
+      },
+      {
+        "key": "F",
+        "label": "Falso"
+      }
+    ],
+    "correctKey": "F"
+  },
+  {
+    "id": "cd_tu_youyou",
+    "category": "Ciência Delas",
+    "question": "Verdadeiro ou falso: a descoberta da artemisinina contra a malária por Tu Youyou foi rejeitada pela medicina e nunca ganhou prêmio?",
+    "answer": "Falso",
+    "funFact": "Tu Youyou ganhou o Prêmio Nobel de Medicina em 2015 pela artemisinina, que salvou milhões de vidas no mundo inteiro.",
+    "shortQuestion": "A descoberta da artemisinina contra a malária por Tu Youyou foi rejeitada pela medicina e nunca ganhou prêmio?",
+    "options": [
+      {
+        "key": "V",
+        "label": "Verdadeiro"
+      },
+      {
+        "key": "F",
+        "label": "Falso"
+      }
+    ],
+    "correctKey": "F"
+  },
+  {
+    "id": "cd_mae_jemison",
+    "category": "Ciência Delas",
+    "question": "Verdadeiro ou falso: nenhuma mulher negra jamais viajou para o espaço em missões orbitais?",
+    "answer": "Falso",
+    "funFact": "A médica e engenheira Mae Jemison foi a primeira mulher negra a viajar ao espaço em 1992, a bordo do Endeavour, abrindo caminho para outras astronautas.",
+    "shortQuestion": "Nenhuma mulher negra jamais viajou para o espaço em missões orbitais?",
+    "options": [
+      {
+        "key": "V",
+        "label": "Verdadeiro"
+      },
+      {
+        "key": "F",
+        "label": "Falso"
+      }
+    ],
+    "correctKey": "F"
+  },
+  {
+    "id": "cd_tema_snct_2026",
+    "category": "Ciência Delas",
+    "question": "Qual é o tema oficial da vigésima terceira Semana Nacional de Ciência e Tecnologia em 2026? A, Ciência Delas; B, Vida em Marte; ou C, Carros Voadores?",
+    "answer": "A, Ciência Delas",
+    "funFact": "O tema Ciência Delas celebra o protagonismo de meninas e mulheres na ciência, na tecnologia e na inovação no Brasil.",
+    "shortQuestion": "Qual é o tema oficial da vigésima terceira Semana Nacional de Ciência e Tecnologia em 2026?",
+    "options": [
+      {
+        "key": "A",
+        "label": "Ciência Delas"
+      },
+      {
+        "key": "B",
+        "label": "Vida em Marte"
+      },
+      {
+        "key": "C",
+        "label": "Carros Voadores"
+      }
+    ],
+    "correctKey": "A"
+  },
+  {
+    "id": "ldb_regime_tributario",
+    "category": "Lei do Bem e Inovação",
+    "question": "Qual regime tributário a empresa precisa adotar para usufruir dos incentivos fiscais da Lei do Bem? A, Simples Nacional; B, Lucro Real; ou C, MEI?",
+    "answer": "B, Lucro Real",
+    "funFact": "A Lei do Bem exige apuração pelo Lucro Real, lucro fiscal no período e regularidade fiscal com CND ou CPD-EN.",
+    "shortQuestion": "Qual regime tributário a empresa precisa adotar para usufruir dos incentivos fiscais da Lei do Bem?",
+    "options": [
+      {
+        "key": "A",
+        "label": "Simples Nacional"
+      },
+      {
+        "key": "B",
+        "label": "Lucro Real"
+      },
+      {
+        "key": "C",
+        "label": "MEI"
+      }
+    ],
+    "correctKey": "B"
+  },
+  {
+    "id": "ldb_exclusao_base",
+    "category": "Lei do Bem e Inovação",
+    "question": "Qual é a faixa de exclusão adicional no IRPJ e na CSLL que a Lei do Bem oferece sobre dispêndios de PD&I? A, de 60% a 80% (podendo chegar a 100% com patente); B, de 200% fixo; ou C, de 5% a 10%?",
+    "answer": "A, de 60% a 80% (podendo chegar a 100% com patente)",
+    "funFact": "A exclusão adicional começa em 60%, sobe até 80% com aumento de pesquisadores dedicados e ganha mais 20% com patente concedida.",
+    "shortQuestion": "Qual é a faixa de exclusão adicional no IRPJ e na CSLL que a Lei do Bem oferece sobre dispêndios de PD&I?",
+    "options": [
+      {
+        "key": "A",
+        "label": "de 60% a 80% (podendo chegar a 100% com patente)"
+      },
+      {
+        "key": "B",
+        "label": "de 200% fixo"
+      },
+      {
+        "key": "C",
+        "label": "de 5% a 10%"
+      }
+    ],
+    "correctKey": "A"
+  },
+  {
+    "id": "ldb_formpd_prazo",
+    "category": "Lei do Bem e Inovação",
+    "question": "Qual é o prazo regular para enviar o relatório FORMP&D ao MCTI referente às pesquisas do ano anterior? A, até 31 de julho do ano seguinte; B, até 1º de janeiro; ou C, a cada cinco anos?",
+    "answer": "A, até 31 de julho do ano seguinte",
+    "funFact": "As empresas executam os projetos ao longo do ano e prestam contas no FORMP&D ao MCTI até 31 de julho do ano seguinte.",
+    "shortQuestion": "Qual é o prazo regular para enviar o relatório FORMP&D ao MCTI referente às pesquisas do ano anterior?",
+    "options": [
+      {
+        "key": "A",
+        "label": "até 31 de julho do ano seguinte"
+      },
+      {
+        "key": "B",
+        "label": "até 1º de janeiro"
+      },
+      {
+        "key": "C",
+        "label": "a cada cinco anos"
+      }
+    ],
+    "correctKey": "A"
+  },
+  {
+    "id": "ldb_manual_referencia",
+    "category": "Lei do Bem e Inovação",
+    "question": "Qual manual internacional de referência fundamenta os conceitos de pesquisa e desenvolvimento usados na Lei do Bem? A, Manual do Trânsito; B, Manual de Frascati; ou C, Manual de Etiqueta?",
+    "answer": "B, Manual de Frascati",
+    "funFact": "O Manual de Frascati, da OCDE, define pesquisa básica, pesquisa aplicada e desenvolvimento experimental usados na análise técnica.",
+    "shortQuestion": "Qual manual internacional de referência fundamenta os conceitos de pesquisa e desenvolvimento usados na Lei do Bem?",
+    "options": [
+      {
+        "key": "A",
+        "label": "Manual do Trânsito"
+      },
+      {
+        "key": "B",
+        "label": "Manual de Frascati"
+      },
+      {
+        "key": "C",
+        "label": "Manual de Etiqueta"
+      }
+    ],
+    "correctKey": "B"
+  },
+  {
+    "id": "ldb_sigla_trl",
+    "category": "Lei do Bem e Inovação",
+    "question": "No FORMP&D da Lei do Bem, o que mede a escala TRL de 1 a 9? A, o preço do produto na loja; B, o nível de maturidade tecnológica do projeto; ou C, o número de funcionários da fábrica?",
+    "answer": "B, o nível de maturidade tecnológica do projeto",
+    "funFact": "TRL significa Technology Readiness Level e indica a evolução do projeto desde a ideia inicial até a solução validada.",
+    "shortQuestion": "No FORMP&D da Lei do Bem, o que mede a escala TRL de 1 a 9?",
+    "options": [
+      {
+        "key": "A",
+        "label": "o preço do produto na loja"
+      },
+      {
+        "key": "B",
+        "label": "o nível de maturidade tecnológica do projeto"
+      },
+      {
+        "key": "C",
+        "label": "o número de funcionários da fábrica"
+      }
+    ],
+    "correctKey": "B"
+  },
+  {
+    "id": "ldb_erp_pronto",
+    "category": "Lei do Bem e Inovação",
+    "question": "Apenas comprar e configurar um sistema ERP pronto de mercado, sem desafio técnico novo, entra na Lei do Bem? A, não, implantação rotineira de software pronto não entra; B, só se o software for colorido; ou C, sim, sempre entra?",
+    "answer": "A, não, implantação rotineira de software pronto não entra",
+    "funFact": "Na Lei do Bem, só entra software que envolve incerteza tecnológica real, como novos algoritmos, arquiteturas ou desempenho inédito.",
+    "shortQuestion": "Apenas comprar e configurar um sistema ERP pronto de mercado, sem desafio técnico novo, entra na Lei do Bem?",
+    "options": [
+      {
+        "key": "A",
+        "label": "não, implantação rotineira de software pronto não entra"
+      },
+      {
+        "key": "B",
+        "label": "só se o software for colorido"
+      },
+      {
+        "key": "C",
+        "label": "sim, sempre entra"
+      }
+    ],
+    "correctKey": "A"
+  },
+  {
+    "id": "ldb_ipi_equipamentos",
+    "category": "Lei do Bem e Inovação",
+    "question": "Além do IRPJ e da CSLL, qual benefício a Lei do Bem prevê na compra de equipamentos novos destinados exclusivamente a PD&I? A, isenção de pedágio; B, energia elétrica gratuita; ou C, redução de 50% do IPI e depreciação integral acelerada?",
+    "answer": "C, redução de 50% do IPI e depreciação integral acelerada",
+    "funFact": "Equipamentos dedicados exclusivamente à PD&I podem ter redução de 50% no IPI e depreciação integral no próprio ano de aquisição.",
+    "shortQuestion": "Além do IRPJ e da CSLL, qual benefício a Lei do Bem prevê na compra de equipamentos novos destinados exclusivamente a PD&I?",
+    "options": [
+      {
+        "key": "A",
+        "label": "isenção de pedágio"
+      },
+      {
+        "key": "B",
+        "label": "energia elétrica gratuita"
+      },
+      {
+        "key": "C",
+        "label": "redução de 50% do IPI e depreciação integral acelerada"
+      }
+    ],
+    "correctKey": "C"
+  },
+  {
+    "id": "ldb_bonus_patente",
+    "category": "Lei do Bem e Inovação",
+    "question": "Quando um projeto apoiado pela Lei do Bem conquista patente concedida ou registro de cultivar, qual bônus adicional a empresa pode receber? A, mais 20% de exclusão adicional; B, isenção eterna de todos os impostos; ou C, um troféu de ouro?",
+    "answer": "A, mais 20% de exclusão adicional",
+    "funFact": "A concessão de patente ou registro de cultivar garante até 20% extras de exclusão adicional no IRPJ e na CSLL.",
+    "shortQuestion": "Quando um projeto apoiado pela Lei do Bem conquista patente concedida ou registro de cultivar, qual bônus adicional a empresa pode receber?",
+    "options": [
+      {
+        "key": "A",
+        "label": "mais 20% de exclusão adicional"
+      },
+      {
+        "key": "B",
+        "label": "isenção eterna de todos os impostos"
+      },
+      {
+        "key": "C",
+        "label": "um troféu de ouro"
+      }
+    ],
+    "correctKey": "A"
+  },
+  {
+    "id": "ldb_sigilo_projetos",
+    "category": "Lei do Bem e Inovação",
+    "question": "Os detalhes técnicos confidenciais enviados pelas empresas no FORMP&D ao MCTI ficam públicos na internet? A, vão para o Diário Oficial no dia seguinte; B, sim, qualquer pessoa pode baixar o código-fonte; ou C, não, o MCTI mantém sigilo técnico e comercial dos projetos?",
+    "answer": "C, não, o MCTI mantém sigilo técnico e comercial dos projetos",
+    "funFact": "O MCTI protege o segredo industrial das empresas e divulga apenas estatísticas agregadas e resultados consolidados.",
+    "shortQuestion": "Os detalhes técnicos confidenciais enviados pelas empresas no FORMP&D ao MCTI ficam públicos na internet?",
+    "options": [
+      {
+        "key": "A",
+        "label": "vão para o Diário Oficial no dia seguinte"
+      },
+      {
+        "key": "B",
+        "label": "sim, qualquer pessoa pode baixar o código-fonte"
+      },
+      {
+        "key": "C",
+        "label": "não, o MCTI mantém sigilo técnico e comercial dos projetos"
+      }
+    ],
+    "correctKey": "C"
+  },
+  {
+    "id": "ldb_cnd_obrigatoria",
+    "category": "Lei do Bem e Inovação",
+    "question": "Verdadeiro ou falso: empresas com dívidas fiscais irregulares e sem certidão negativa podem usar a Lei do Bem normalmente?",
+    "answer": "Falso",
+    "funFact": "Para usufruir da Lei do Bem é obrigatório manter regularidade fiscal federal com CND ou CPD-EN em dia.",
+    "shortQuestion": "Empresas com dívidas fiscais irregulares e sem certidão negativa podem usar a Lei do Bem normalmente?",
+    "options": [
+      {
+        "key": "V",
+        "label": "Verdadeiro"
+      },
+      {
+        "key": "F",
+        "label": "Falso"
+      }
+    ],
+    "correctKey": "F"
+  },
+  {
+    "id": "ldb_lucro_fiscal",
+    "category": "Lei do Bem e Inovação",
+    "question": "Verdadeiro ou falso: uma empresa que fechou o ano inteiro com prejuízo fiscal ainda consegue abater IRPJ usando a Lei do Bem naquele mesmo ano?",
+    "answer": "Falso",
+    "funFact": "Como o incentivo atua como exclusão na base de cálculo do IRPJ e da CSLL, é necessário ter lucro fiscal no período.",
+    "shortQuestion": "Uma empresa que fechou o ano inteiro com prejuízo fiscal ainda consegue abater IRPJ usando a Lei do Bem naquele mesmo ano?",
+    "options": [
+      {
+        "key": "V",
+        "label": "Verdadeiro"
+      },
+      {
+        "key": "F",
+        "label": "Falso"
+      }
+    ],
+    "correctKey": "F"
+  },
+  {
+    "id": "ldb_embrapii",
+    "category": "Lei do Bem e Inovação",
+    "question": "Verdadeiro ou falso: empresas podem contratar ICTs, universidades e unidades EMBRAPII para executar etapas de PD&I na Lei do Bem?",
+    "answer": "Verdadeiro",
+    "funFact": "A contratação de universidades e instituições de pesquisa no Brasil é incentivada pela Lei do Bem para aproximar academia e indústria.",
+    "shortQuestion": "Empresas podem contratar ICTs, universidades e unidades EMBRAPII para executar etapas de PD&I na Lei do Bem?",
+    "options": [
+      {
+        "key": "V",
+        "label": "Verdadeiro"
+      },
+      {
+        "key": "F",
+        "label": "Falso"
+      }
+    ],
+    "correctKey": "V"
+  },
+  {
+    "id": "ldb_timesheet",
+    "category": "Lei do Bem e Inovação",
+    "question": "Verdadeiro ou falso: guardar evidências técnicas, controle de horas da equipe e notas fiscais separadas ajuda a evitar glosas na Lei do Bem?",
+    "answer": "Verdadeiro",
+    "funFact": "Um bom dossiê técnico e contábil ao longo do ano facilita o preenchimento do FORMP&D e comprova o desafio tecnológico.",
+    "shortQuestion": "Guardar evidências técnicas, controle de horas da equipe e notas fiscais separadas ajuda a evitar glosas na Lei do Bem?",
+    "options": [
+      {
+        "key": "V",
+        "label": "Verdadeiro"
+      },
+      {
+        "key": "F",
+        "label": "Falso"
+      }
+    ],
+    "correctKey": "V"
+  },
+  {
+    "id": "ldb_premios_acumulados",
+    "category": "Lei do Bem e Inovação",
+    "question": "Verdadeiro ou falso: desde sua criação em 2005, a Lei do Bem já impulsionou quase 300 bilhões de reais em investimentos de PD&I no Brasil?",
+    "answer": "Verdadeiro",
+    "funFact": "Segundo os dados do Guia MCTI/UFF 2026, o acumulado já soma cerca de R$ 296 bilhões em inovação empresarial no país.",
+    "shortQuestion": "Desde sua criação em 2005, a Lei do Bem já impulsionou quase 300 bilhões de reais em investimentos de PD&I no Brasil?",
+    "options": [
+      {
+        "key": "V",
+        "label": "Verdadeiro"
+      },
+      {
+        "key": "F",
+        "label": "Falso"
+      }
+    ],
+    "correctKey": "V"
+  },
+  {
+    "id": "ldb_pesquisa_no_brasil",
+    "category": "Lei do Bem e Inovação",
+    "question": "Verdadeiro ou falso: a Lei do Bem concede incentivo fiscal para pesquisas executadas integralmente em laboratórios no exterior sem vínculo no Brasil?",
+    "answer": "Falso",
+    "funFact": "Os dispêndios incentivados pela Lei do Bem precisam ser realizados em território nacional para fortalecer a PD&I brasileira.",
+    "shortQuestion": "A Lei do Bem concede incentivo fiscal para pesquisas executadas integralmente em laboratórios no exterior sem vínculo no Brasil?",
+    "options": [
+      {
+        "key": "V",
+        "label": "Verdadeiro"
+      },
+      {
+        "key": "F",
+        "label": "Falso"
+      }
+    ],
+    "correctKey": "F"
+  },
+  {
+    "id": "inv_carlos_chagas",
+    "category": "Invenções Brasileiras",
+    "question": "O médico brasileiro Carlos Chagas fez um feito único na medicina mundial ao descrever tudo sobre qual doença? A, a gripe comum; B, a doença de Chagas: parasita, inseto transmissor e sintomas; ou C, o daltonismo?",
+    "answer": "B, a doença de Chagas: parasita, inseto transmissor e sintomas",
+    "funFact": "Em 1909, Carlos Chagas descreveu sozinho o agente causador, o vetor barbeiro e o quadro clínico completo da doença.",
+    "shortQuestion": "O médico brasileiro Carlos Chagas fez um feito único na medicina mundial ao descrever tudo sobre qual doença?",
+    "options": [
+      {
+        "key": "A",
+        "label": "a gripe comum"
+      },
+      {
+        "key": "B",
+        "label": "a doença de Chagas: parasita, inseto transmissor e sintomas"
+      },
+      {
+        "key": "C",
+        "label": "o daltonismo"
+      }
+    ],
+    "correctKey": "B"
+  },
+  {
+    "id": "inv_cesar_lattes",
+    "category": "Invenções Brasileiras",
+    "question": "O físico brasileiro César Lattes, que dá nome à Plataforma Lattes, participou da descoberta de qual partícula subatômica? A, do méson pi (píon); B, do elétron; ou C, do fóton?",
+    "answer": "A, do méson pi (píon)",
+    "funFact": "Em 1947, César Lattes ajudou a descobrir o píon, fundamental para entender a força que mantém o núcleo dos átomos unido.",
+    "shortQuestion": "O físico brasileiro César Lattes, que dá nome à Plataforma Lattes, participou da descoberta de qual partícula subatômica?",
+    "options": [
+      {
+        "key": "A",
+        "label": "do méson pi (píon)"
+      },
+      {
+        "key": "B",
+        "label": "do elétron"
+      },
+      {
+        "key": "C",
+        "label": "do fóton"
+      }
+    ],
+    "correctKey": "A"
+  },
+  {
+    "id": "inv_pix",
+    "category": "Invenções Brasileiras",
+    "question": "Qual sistema brasileiro criado pelo Banco Central virou referência mundial por transferir dinheiro em segundos, 24 horas por dia? A, o Pix; B, o cheque postal; ou C, o telégrafo?",
+    "answer": "A, o Pix",
+    "funFact": "Lançado em 2020, o Pix movimenta bilhões de transações por mês e é estudado por bancos centrais de vários países.",
+    "shortQuestion": "Qual sistema brasileiro criado pelo Banco Central virou referência mundial por transferir dinheiro em segundos, 24 horas por dia?",
+    "options": [
+      {
+        "key": "A",
+        "label": "o Pix"
+      },
+      {
+        "key": "B",
+        "label": "o cheque postal"
+      },
+      {
+        "key": "C",
+        "label": "o telégrafo"
+      }
+    ],
+    "correctKey": "A"
+  },
+  {
+    "id": "inv_etanol_flex",
+    "category": "Invenções Brasileiras",
+    "question": "Qual tecnologia automotiva popularizada no Brasil em 2003 permite abastecer com gasolina e etanol em qualquer proporção? A, motor a carvão; B, motor a vela; ou C, motor flex-fuel?",
+    "answer": "C, motor flex-fuel",
+    "funFact": "Sensores eletrônicos detectam a mistura de combustíveis no motor flex e ajustam a injeção automaticamente.",
+    "shortQuestion": "Qual tecnologia automotiva popularizada no Brasil em 2003 permite abastecer com gasolina e etanol em qualquer proporção?",
+    "options": [
+      {
+        "key": "A",
+        "label": "motor a carvão"
+      },
+      {
+        "key": "B",
+        "label": "motor a vela"
+      },
+      {
+        "key": "C",
+        "label": "motor flex-fuel"
+      }
+    ],
+    "correctKey": "C"
+  },
+  {
+    "id": "inv_cbers",
+    "category": "Invenções Brasileiras",
+    "question": "O programa espacial CBERS, parceria do INPE brasileiro com a China, coloca em órbita satélites usados principalmente para quê? A, monitorar florestas, agricultura e meio ambiente; B, minerar asteroides; ou C, transmitir novelas?",
+    "answer": "A, monitorar florestas, agricultura e meio ambiente",
+    "funFact": "As imagens gratuitas dos satélites CBERS ajudam a monitorar a Amazônia, desmatamento, queimadas e recursos hídricos.",
+    "shortQuestion": "O programa espacial CBERS, parceria do INPE brasileiro com a China, coloca em órbita satélites usados principalmente para quê?",
+    "options": [
+      {
+        "key": "A",
+        "label": "monitorar florestas, agricultura e meio ambiente"
+      },
+      {
+        "key": "B",
+        "label": "minerar asteroides"
+      },
+      {
+        "key": "C",
+        "label": "transmitir novelas"
+      }
+    ],
+    "correctKey": "A"
+  },
+  {
+    "id": "inv_nicolelis",
+    "category": "Invenções Brasileiras",
+    "question": "O neurocientista brasileiro Miguel Nicolelis ganhou fama mundial desenvolvendo interfaces cérebro-máquina que permitiram o quê na Copa de 2014? A, um robô apitar o jogo; B, uma bola com asas; ou C, um exoesqueleto controlado pelo pensamento dar o chute inicial?",
+    "answer": "C, um exoesqueleto controlado pelo pensamento dar o chute inicial",
+    "funFact": "Um jovem paraplégico usando um exoesqueleto conectado a sinais cerebrais deu o chute simbólico na abertura da Copa no Brasil.",
+    "shortQuestion": "O neurocientista brasileiro Miguel Nicolelis ganhou fama mundial desenvolvendo interfaces cérebro-máquina que permitiram o quê na Copa de 2014?",
+    "options": [
+      {
+        "key": "A",
+        "label": "um robô apitar o jogo"
+      },
+      {
+        "key": "B",
+        "label": "uma bola com asas"
+      },
+      {
+        "key": "C",
+        "label": "um exoesqueleto controlado pelo pensamento dar o chute inicial"
+      }
+    ],
+    "correctKey": "C"
+  },
+  {
+    "id": "inv_oswaldo_cruz",
+    "category": "Invenções Brasileiras",
+    "question": "Qual instituição brasileira de ciência e saúde pública nasceu a partir do trabalho pioneiro de Oswaldo Cruz? A, a NASA; B, o CERN; ou C, a Fundação Oswaldo Cruz (Fiocruz)?",
+    "answer": "C, a Fundação Oswaldo Cruz (Fiocruz)",
+    "funFact": "A Fiocruz produz vacinas, remédios e pesquisa científica há mais de um século no Brasil.",
+    "shortQuestion": "Qual instituição brasileira de ciência e saúde pública nasceu a partir do trabalho pioneiro de Oswaldo Cruz?",
+    "options": [
+      {
+        "key": "A",
+        "label": "a NASA"
+      },
+      {
+        "key": "B",
+        "label": "o CERN"
+      },
+      {
+        "key": "C",
+        "label": "a Fundação Oswaldo Cruz (Fiocruz)"
+      }
+    ],
+    "correctKey": "C"
+  },
+  {
+    "id": "inv_embrapa_cerrado",
+    "category": "Invenções Brasileiras",
+    "question": "Graças às pesquisas da Embrapa nos anos 1970, qual bioma antes considerado improdutivo virou um dos maiores polos agrícolas do mundo? A, o Cerrado brasileiro; B, o Deserto do Saara; ou C, a Antártida?",
+    "answer": "A, o Cerrado brasileiro",
+    "funFact": "Com correção do solo e sementes adaptadas ao clima tropical, a ciência brasileira transformou o Cerrado em celeiro mundial.",
+    "shortQuestion": "Graças às pesquisas da Embrapa nos anos 1970, qual bioma antes considerado improdutivo virou um dos maiores polos agrícolas do mundo?",
+    "options": [
+      {
+        "key": "A",
+        "label": "o Cerrado brasileiro"
+      },
+      {
+        "key": "B",
+        "label": "o Deserto do Saara"
+      },
+      {
+        "key": "C",
+        "label": "a Antártida"
+      }
+    ],
+    "correctKey": "A"
+  },
+  {
+    "id": "inv_embraer",
+    "category": "Invenções Brasileiras",
+    "question": "O Brasil abriga uma das maiores fabricantes de aviões comerciais e executivos do planeta. Qual é ela? A, a Airbus; B, a Boeing; ou C, a Embraer?",
+    "answer": "C, a Embraer",
+    "funFact": "Fundada em São José dos Campos em 1969, a Embraer exporta jatos brasileiros de alta tecnologia para dezenas de países.",
+    "shortQuestion": "O Brasil abriga uma das maiores fabricantes de aviões comerciais e executivos do planeta. Qual é ela?",
+    "options": [
+      {
+        "key": "A",
+        "label": "a Airbus"
+      },
+      {
+        "key": "B",
+        "label": "a Boeing"
+      },
+      {
+        "key": "C",
+        "label": "a Embraer"
+      }
+    ],
+    "correctKey": "C"
+  },
+  {
+    "id": "inv_antardida_ferraz",
+    "category": "Invenções Brasileiras",
+    "question": "Qual é o nome da moderna estação científica brasileira construída na Antártida para pesquisas climáticas e biológicas? A, Estação Pão de Açúcar; B, Estação Antártica Comandante Ferraz; ou C, Base Tropical do Sul?",
+    "answer": "B, Estação Antártica Comandante Ferraz",
+    "funFact": "Inaugurada em sua nova versão em 2020, a Estação Comandante Ferraz abriga laboratórios de ponta no continente gelado.",
+    "shortQuestion": "Qual é o nome da moderna estação científica brasileira construída na Antártida para pesquisas climáticas e biológicas?",
+    "options": [
+      {
+        "key": "A",
+        "label": "Estação Pão de Açúcar"
+      },
+      {
+        "key": "B",
+        "label": "Estação Antártica Comandante Ferraz"
+      },
+      {
+        "key": "C",
+        "label": "Base Tropical do Sul"
+      }
+    ],
+    "correctKey": "B"
+  },
+  {
+    "id": "inv_bina",
+    "category": "Invenções Brasileiras",
+    "question": "Verdadeiro ou falso: o identificador de chamadas telefônicas BINA foi inventado na Europa e só chegou ao Brasil décadas depois?",
+    "answer": "Falso",
+    "funFact": "O BINA foi inventado em Brasília nos anos 1970 pelo engenheiro brasileiro Nélio Nicolai.",
+    "shortQuestion": "O identificador de chamadas telefônicas BINA foi inventado na Europa e só chegou ao Brasil décadas depois?",
+    "options": [
+      {
+        "key": "V",
+        "label": "Verdadeiro"
+      },
+      {
+        "key": "F",
+        "label": "Falso"
+      }
+    ],
+    "correctKey": "F"
+  },
+  {
+    "id": "inv_radiografia_abreugrafia",
+    "category": "Invenções Brasileiras",
+    "question": "Verdadeiro ou falso: o médico brasileiro Manoel de Abreu inventou a abreugrafia, exame de raios X rápido que ajudou a combater a tuberculose no mundo?",
+    "answer": "Verdadeiro",
+    "funFact": "A abreugrafia permitiu triagens em massa baratas e rápidas de doenças pulmonares a partir de 1936.",
+    "shortQuestion": "O médico brasileiro Manoel de Abreu inventou a abreugrafia, exame de raios X rápido que ajudou a combater a tuberculose no mundo?",
+    "options": [
+      {
+        "key": "V",
+        "label": "Verdadeiro"
+      },
+      {
+        "key": "F",
+        "label": "Falso"
+      }
+    ],
+    "correctKey": "V"
+  },
+  {
+    "id": "inv_presal",
+    "category": "Invenções Brasileiras",
+    "question": "Verdadeiro ou falso: a engenharia brasileira bateu recordes mundiais ao desenvolver tecnologias para explorar petróleo em águas ultraprofundas no pré-sal?",
+    "answer": "Verdadeiro",
+    "funFact": "Robôs submarinos, sensores e materiais desenvolvidos com universidades brasileiras operam a mais de dois mil metros de profundidade.",
+    "shortQuestion": "A engenharia brasileira bateu recordes mundiais ao desenvolver tecnologias para explorar petróleo em águas ultraprofundas no pré-sal?",
+    "options": [
+      {
+        "key": "V",
+        "label": "Verdadeiro"
+      },
+      {
+        "key": "F",
+        "label": "Falso"
+      }
+    ],
+    "correctKey": "V"
+  },
+  {
+    "id": "inv_alcantara",
+    "category": "Invenções Brasileiras",
+    "question": "Verdadeiro ou falso: o Centro de Lançamento de Alcântara, no Maranhão, gasta mais combustível para lançar foguetes por ficar perto do Equador?",
+    "answer": "Falso",
+    "funFact": "É o contrário: perto da linha do Equador a rotação da Terra dá um impulso extra e economiza até 30% de combustível.",
+    "shortQuestion": "O Centro de Lançamento de Alcântara, no Maranhão, gasta mais combustível para lançar foguetes por ficar perto do Equador?",
+    "options": [
+      {
+        "key": "V",
+        "label": "Verdadeiro"
+      },
+      {
+        "key": "F",
+        "label": "Falso"
+      }
+    ],
+    "correctKey": "F"
+  },
+  {
+    "id": "inv_butantan",
+    "category": "Invenções Brasileiras",
+    "question": "Verdadeiro ou falso: o Instituto Butantan, em São Paulo, é um dos maiores produtores de vacinas e soros antiveneno da América Latina?",
+    "answer": "Verdadeiro",
+    "funFact": "Fundado em 1901 com liderança de Vital Brazil, o Butantan fornece grande parte das vacinas do SUS no Brasil.",
+    "shortQuestion": "O Instituto Butantan, em São Paulo, é um dos maiores produtores de vacinas e soros antiveneno da América Latina?",
+    "options": [
+      {
+        "key": "V",
+        "label": "Verdadeiro"
+      },
+      {
+        "key": "F",
+        "label": "Falso"
+      }
+    ],
+    "correctKey": "V"
+  },
+  {
+    "id": "esp_james_webb",
+    "category": "Espaço e Foguetes",
+    "question": "O Telescópio Espacial James Webb enxerga galáxias muito distantes usando principalmente qual tipo de luz? A, luz infravermelha; B, som ultrassônico; ou C, ondas de rádio AM?",
+    "answer": "A, luz infravermelha",
+    "funFact": "A luz das primeiras galáxias foi esticada pela expansão do universo até virar infravermelho, que o espelho dourado do Webb capta.",
+    "shortQuestion": "O Telescópio Espacial James Webb enxerga galáxias muito distantes usando principalmente qual tipo de luz?",
+    "options": [
+      {
+        "key": "A",
+        "label": "luz infravermelha"
+      },
+      {
+        "key": "B",
+        "label": "som ultrassônico"
+      },
+      {
+        "key": "C",
+        "label": "ondas de rádio AM"
+      }
+    ],
+    "correctKey": "A"
+  },
+  {
+    "id": "esp_voyager1",
+    "category": "Espaço e Foguetes",
+    "question": "Qual sonda lançada em 1977 é o objeto feito por humanos mais distante da Terra, já no espaço interestelar? A, Voyager 1; B, Apollo 11; ou C, Sputnik 1?",
+    "answer": "A, Voyager 1",
+    "funFact": "A Voyager 1 está a mais de 24 bilhões de quilômetros de nós e leva um Disco de Ouro com sons e músicas da Terra.",
+    "shortQuestion": "Qual sonda lançada em 1977 é o objeto feito por humanos mais distante da Terra, já no espaço interestelar?",
+    "options": [
+      {
+        "key": "A",
+        "label": "Voyager 1"
+      },
+      {
+        "key": "B",
+        "label": "Apollo 11"
+      },
+      {
+        "key": "C",
+        "label": "Sputnik 1"
+      }
+    ],
+    "correctKey": "A"
+  },
+  {
+    "id": "esp_maior_planeta",
+    "category": "Espaço e Foguetes",
+    "question": "Qual é o maior planeta do nosso Sistema Solar? A, Netuno; B, Saturno; ou C, Júpiter?",
+    "answer": "C, Júpiter",
+    "funFact": "Júpiter é tão gigante que caberiam mais de mil e trezentas Terras dentro dele.",
+    "shortQuestion": "Qual é o maior planeta do nosso Sistema Solar?",
+    "options": [
+      {
+        "key": "A",
+        "label": "Netuno"
+      },
+      {
+        "key": "B",
+        "label": "Saturno"
+      },
+      {
+        "key": "C",
+        "label": "Júpiter"
+      }
+    ],
+    "correctKey": "C"
+  },
+  {
+    "id": "esp_mancha_jupiter",
+    "category": "Espaço e Foguetes",
+    "question": "O que é a famosa Grande Mancha Vermelha vista no planeta Júpiter? A, uma tempestade gigante maior que a Terra; B, um lago congelado; ou C, um vulcão de lava?",
+    "answer": "A, uma tempestade gigante maior que a Terra",
+    "funFact": "Essa tempestade anticiclônica gira em Júpiter há séculos com ventos que passam de 400 km/h.",
+    "shortQuestion": "O que é a famosa Grande Mancha Vermelha vista no planeta Júpiter?",
+    "options": [
+      {
+        "key": "A",
+        "label": "uma tempestade gigante maior que a Terra"
+      },
+      {
+        "key": "B",
+        "label": "um lago congelado"
+      },
+      {
+        "key": "C",
+        "label": "um vulcão de lava"
+      }
+    ],
+    "correctKey": "A"
+  },
+  {
+    "id": "esp_mares_lua",
+    "category": "Espaço e Foguetes",
+    "question": "O que causa principalmente o sobe e desce das marés nos oceanos da Terra? A, os peixes nadando juntos; B, o calor dos vulcões; ou C, a atração gravitacional da Lua e do Sol?",
+    "answer": "C, a atração gravitacional da Lua e do Sol",
+    "funFact": "A gravidade da Lua puxa as águas dos oceanos formando marés altas e baixas duas vezes por dia.",
+    "shortQuestion": "O que causa principalmente o sobe e desce das marés nos oceanos da Terra?",
+    "options": [
+      {
+        "key": "A",
+        "label": "os peixes nadando juntos"
+      },
+      {
+        "key": "B",
+        "label": "o calor dos vulcões"
+      },
+      {
+        "key": "C",
+        "label": "a atração gravitacional da Lua e do Sol"
+      }
+    ],
+    "correctKey": "C"
+  },
+  {
+    "id": "esp_ano_luz",
+    "category": "Espaço e Foguetes",
+    "question": "Na astronomia, o que exatamente mede um ano-luz? A, distância percorrida pela luz em um ano; B, tempo; ou C, o peso de uma estrela?",
+    "answer": "A, distância percorrida pela luz em um ano",
+    "funFact": "Apesar de ter a palavra ano, o ano-luz mede distância: cerca de 9,5 trilhões de quilômetros!",
+    "shortQuestion": "Na astronomia, o que exatamente mede um ano-luz?",
+    "options": [
+      {
+        "key": "A",
+        "label": "distância percorrida pela luz em um ano"
+      },
+      {
+        "key": "B",
+        "label": "tempo"
+      },
+      {
+        "key": "C",
+        "label": "o peso de uma estrela"
+      }
+    ],
+    "correctKey": "A"
+  },
+  {
+    "id": "esp_planeta_quente",
+    "category": "Espaço e Foguetes",
+    "question": "Qual é o planeta mais quente do Sistema Solar, mesmo não sendo o mais próximo do Sol? A, Mercúrio; B, Marte; ou C, Vênus?",
+    "answer": "C, Vênus",
+    "funFact": "Vênus tem uma atmosfera densa de gás carbônico que cria um efeito estufa extremo de cerca de 460 graus Celsius.",
+    "shortQuestion": "Qual é o planeta mais quente do Sistema Solar, mesmo não sendo o mais próximo do Sol?",
+    "options": [
+      {
+        "key": "A",
+        "label": "Mercúrio"
+      },
+      {
+        "key": "B",
+        "label": "Marte"
+      },
+      {
+        "key": "C",
+        "label": "Vênus"
+      }
+    ],
+    "correctKey": "C"
+  },
+  {
+    "id": "esp_iss_velocidade",
+    "category": "Espaço e Foguetes",
+    "question": "Quantas vezes por dia a Estação Espacial Internacional dá uma volta completa ao redor da Terra? A, uma vez por dia; B, cerca de 16 vezes por dia; ou C, uma vez por mês?",
+    "answer": "B, cerca de 16 vezes por dia",
+    "funFact": "A Estação Espacial viaja a 28 mil km/h e seus astronautas veem 16 nasceres e pores do Sol a cada 24 horas.",
+    "shortQuestion": "Quantas vezes por dia a Estação Espacial Internacional dá uma volta completa ao redor da Terra?",
+    "options": [
+      {
+        "key": "A",
+        "label": "uma vez por dia"
+      },
+      {
+        "key": "B",
+        "label": "cerca de 16 vezes por dia"
+      },
+      {
+        "key": "C",
+        "label": "uma vez por mês"
+      }
+    ],
+    "correctKey": "B"
+  },
+  {
+    "id": "esp_estrela_proxima",
+    "category": "Espaço e Foguetes",
+    "question": "Qual é a estrela mais próxima da Terra? A, Proxima Centauri; B, o Sol; ou C, Sirius?",
+    "answer": "B, o Sol",
+    "funFact": "O Sol é a nossa estrela, a cerca de 150 milhões de quilômetros; depois dele vem Proxima Centauri, a 4,2 anos-luz.",
+    "shortQuestion": "Qual é a estrela mais próxima da Terra?",
+    "options": [
+      {
+        "key": "A",
+        "label": "Proxima Centauri"
+      },
+      {
+        "key": "B",
+        "label": "o Sol"
+      },
+      {
+        "key": "C",
+        "label": "Sirius"
+      }
+    ],
+    "correctKey": "B"
+  },
+  {
+    "id": "esp_aneis_saturno",
+    "category": "Espaço e Foguetes",
+    "question": "Do que são feitos principalmente os belíssimos anéis de Saturno? A, nuvens de algodão; B, fogo líquido; ou C, pedaços de gelo e poeira de rocha?",
+    "answer": "C, pedaços de gelo e poeira de rocha",
+    "funFact": "Os anéis de Saturno têm bilhões de fragmentos de gelo e rocha, de grãos de areia até blocos do tamanho de casas.",
+    "shortQuestion": "Do que são feitos principalmente os belíssimos anéis de Saturno?",
+    "options": [
+      {
+        "key": "A",
+        "label": "nuvens de algodão"
+      },
+      {
+        "key": "B",
+        "label": "fogo líquido"
+      },
+      {
+        "key": "C",
+        "label": "pedaços de gelo e poeira de rocha"
+      }
+    ],
+    "correctKey": "C"
+  },
+  {
+    "id": "esp_buraco_negro_luz",
+    "category": "Espaço e Foguetes",
+    "question": "Verdadeiro ou falso: a luz consegue atravessar e escapar livremente de dentro do horizonte de eventos de um buraco negro?",
+    "answer": "Falso",
+    "funFact": "A gravidade além do horizonte de eventos é tão extrema que nem mesmo a luz consegue escapar de um buraco negro.",
+    "shortQuestion": "A luz consegue atravessar e escapar livremente de dentro do horizonte de eventos de um buraco negro?",
+    "options": [
+      {
+        "key": "V",
+        "label": "Verdadeiro"
+      },
+      {
+        "key": "F",
+        "label": "Falso"
+      }
+    ],
+    "correctKey": "F"
+  },
+  {
+    "id": "esp_gravidade_marte",
+    "category": "Espaço e Foguetes",
+    "question": "Verdadeiro ou falso: a gravidade em Marte é mais forte do que na Terra, deixando os astronautas muito mais pesados lá?",
+    "answer": "Falso",
+    "funFact": "Em Marte a gravidade é cerca de 38% da terrestre, então um astronauta conseguiria pular quase três vezes mais alto!",
+    "shortQuestion": "A gravidade em Marte é mais forte do que na Terra, deixando os astronautas muito mais pesados lá?",
+    "options": [
+      {
+        "key": "V",
+        "label": "Verdadeiro"
+      },
+      {
+        "key": "F",
+        "label": "Falso"
+      }
+    ],
+    "correctKey": "F"
+  },
+  {
+    "id": "esp_exoplanetas",
+    "category": "Espaço e Foguetes",
+    "question": "Verdadeiro ou falso: os cientistas ainda não descobriram nenhum planeta fora do nosso Sistema Solar?",
+    "answer": "Falso",
+    "funFact": "Astrônomos já confirmaram mais de cinco mil exoplanetas orbitando outras estrelas pela nossa galáxia.",
+    "shortQuestion": "Os cientistas ainda não descobriram nenhum planeta fora do nosso Sistema Solar?",
+    "options": [
+      {
+        "key": "V",
+        "label": "Verdadeiro"
+      },
+      {
+        "key": "F",
+        "label": "Falso"
+      }
+    ],
+    "correctKey": "F"
+  },
+  {
+    "id": "esp_eclipse_solar",
+    "category": "Espaço e Foguetes",
+    "question": "Verdadeiro ou falso: um eclipse solar acontece quando a Lua passa entre o Sol e a Terra, projetando sua sombra no nosso planeta?",
+    "answer": "Verdadeiro",
+    "funFact": "Por uma coincidência cósmica, o Sol é cerca de 400 vezes maior que a Lua, mas também está 400 vezes mais longe.",
+    "shortQuestion": "Um eclipse solar acontece quando a Lua passa entre o Sol e a Terra, projetando sua sombra no nosso planeta?",
+    "options": [
+      {
+        "key": "V",
+        "label": "Verdadeiro"
+      },
+      {
+        "key": "F",
+        "label": "Falso"
+      }
+    ],
+    "correctKey": "V"
+  },
+  {
+    "id": "esp_marte_monte_olimpo",
+    "category": "Espaço e Foguetes",
+    "question": "Verdadeiro ou falso: o maior vulcão conhecido do Sistema Solar fica em Marte e tem quase três vezes a altura do Monte Everest?",
+    "answer": "Verdadeiro",
+    "funFact": "O Monte Olimpo em Marte tem cerca de 22 quilômetros de altura, contra 8,8 quilômetros do Everest.",
+    "shortQuestion": "O maior vulcão conhecido do Sistema Solar fica em Marte e tem quase três vezes a altura do Monte Everest?",
+    "options": [
+      {
+        "key": "V",
+        "label": "Verdadeiro"
+      },
+      {
+        "key": "F",
+        "label": "Falso"
+      }
+    ],
+    "correctKey": "V"
+  },
+  {
+    "id": "rob_fibra_optica",
+    "category": "Robôs e IA",
+    "question": "Como os cabos de fibra óptica transmitem internet de altíssima velocidade entre continentes? A, empurrando bolhas de ar; B, usando pulsos de luz dentro de fios finíssimos de vidro; ou C, usando ondas sonoras?",
+    "answer": "B, usando pulsos de luz dentro de fios finíssimos de vidro",
+    "funFact": "Cabos submarinos de fibra óptica carregam mais de 95% do tráfego internacional de internet na velocidade da luz no vidro.",
+    "shortQuestion": "Como os cabos de fibra óptica transmitem internet de altíssima velocidade entre continentes?",
+    "options": [
+      {
+        "key": "A",
+        "label": "empurrando bolhas de ar"
+      },
+      {
+        "key": "B",
+        "label": "usando pulsos de luz dentro de fios finíssimos de vidro"
+      },
+      {
+        "key": "C",
+        "label": "usando ondas sonoras"
+      }
+    ],
+    "correctKey": "B"
+  },
+  {
+    "id": "rob_codigo_binario",
+    "category": "Robôs e IA",
+    "question": "Quais são os dois dígitos básicos do sistema binário que todos os computadores digitais usam por dentro? A, 1 e 2; B, 0 e 1; ou C, A e B?",
+    "answer": "B, 0 e 1",
+    "funFact": "Cada bit representa 0 ou 1, correspondendo a bilhões de minúsculos transistores desligados ou ligados dentro do processador.",
+    "shortQuestion": "Quais são os dois dígitos básicos do sistema binário que todos os computadores digitais usam por dentro?",
+    "options": [
+      {
+        "key": "A",
+        "label": "1 e 2"
+      },
+      {
+        "key": "B",
+        "label": "0 e 1"
+      },
+      {
+        "key": "C",
+        "label": "A e B"
+      }
+    ],
+    "correctKey": "B"
+  },
+  {
+    "id": "rob_gps_relatividade",
+    "category": "Robôs e IA",
+    "question": "O sistema GPS do celular só marca sua localização com precisão porque corrige os relógios dos satélites usando qual teoria? A, a Teoria da Relatividade de Einstein; B, a teoria da terra plana; ou C, a astrologia?",
+    "answer": "A, a Teoria da Relatividade de Einstein",
+    "funFact": "Sem os ajustes da Relatividade de Einstein, o GPS acumularia erros de cerca de 10 quilômetros por dia!",
+    "shortQuestion": "O sistema GPS do celular só marca sua localização com precisão porque corrige os relógios dos satélites usando qual teoria?",
+    "options": [
+      {
+        "key": "A",
+        "label": "a Teoria da Relatividade de Einstein"
+      },
+      {
+        "key": "B",
+        "label": "a teoria da terra plana"
+      },
+      {
+        "key": "C",
+        "label": "a astrologia"
+      }
+    ],
+    "correctKey": "A"
+  },
+  {
+    "id": "rob_impressao_3d",
+    "category": "Robôs e IA",
+    "question": "Como funciona a maioria das impressoras 3D usadas para fazer protótipos e próteses? A, depositando material camada por camada; B, tirando uma foto em papel; ou C, esculpindo uma pedra inteira com martelo?",
+    "answer": "A, depositando material camada por camada",
+    "funFact": "Chamada de manufatura aditiva, a impressão 3D cria peças complexas camada por camada, do plástico ao titânio.",
+    "shortQuestion": "Como funciona a maioria das impressoras 3D usadas para fazer protótipos e próteses?",
+    "options": [
+      {
+        "key": "A",
+        "label": "depositando material camada por camada"
+      },
+      {
+        "key": "B",
+        "label": "tirando uma foto em papel"
+      },
+      {
+        "key": "C",
+        "label": "esculpindo uma pedra inteira com martelo"
+      }
+    ],
+    "correctKey": "A"
+  },
+  {
+    "id": "rob_energia_solar",
+    "category": "Robôs e IA",
+    "question": "Os painéis solares fotovoltaicos transformam luz do Sol diretamente em eletricidade usando principalmente qual elemento químico? A, silício; B, chumbo; ou C, sódio?",
+    "answer": "A, silício",
+    "funFact": "O efeito fotovoltaico no silício libera elétrons quando recebe fótons de luz, gerando energia elétrica limpa.",
+    "shortQuestion": "Os painéis solares fotovoltaicos transformam luz do Sol diretamente em eletricidade usando principalmente qual elemento químico?",
+    "options": [
+      {
+        "key": "A",
+        "label": "silício"
+      },
+      {
+        "key": "B",
+        "label": "chumbo"
+      },
+      {
+        "key": "C",
+        "label": "sódio"
+      }
+    ],
+    "correctKey": "A"
+  },
+  {
+    "id": "rob_computacao_quantica",
+    "category": "Robôs e IA",
+    "question": "Qual é o nome da unidade básica de informação usada nos computadores quânticos? A, pixel; B, qubit; ou C, kilograma?",
+    "answer": "B, qubit",
+    "funFact": "Diferente do bit comum que é 0 ou 1, o qubit usa superposição quântica para explorar muitos estados ao mesmo tempo.",
+    "shortQuestion": "Qual é o nome da unidade básica de informação usada nos computadores quânticos?",
+    "options": [
+      {
+        "key": "A",
+        "label": "pixel"
+      },
+      {
+        "key": "B",
+        "label": "qubit"
+      },
+      {
+        "key": "C",
+        "label": "kilograma"
+      }
+    ],
+    "correctKey": "B"
+  },
+  {
+    "id": "rob_llm_tokens",
+    "category": "Robôs e IA",
+    "question": "Como modelos grandes de linguagem, como assistentes de IA, processam e geram frases? A, adivinhando letras totalmente ao acaso; B, lendo dicionários de papel com braços mecânicos; ou C, prevendo pedacinhos de palavras chamados tokens com base no contexto?",
+    "answer": "C, prevendo pedacinhos de palavras chamados tokens com base no contexto",
+    "funFact": "Durante o treinamento em bilhões de textos, a rede neural aprende padrões profundos de linguagem e raciocínio.",
+    "shortQuestion": "Como modelos grandes de linguagem, como assistentes de IA, processam e geram frases?",
+    "options": [
+      {
+        "key": "A",
+        "label": "adivinhando letras totalmente ao acaso"
+      },
+      {
+        "key": "B",
+        "label": "lendo dicionários de papel com braços mecânicos"
+      },
+      {
+        "key": "C",
+        "label": "prevendo pedacinhos de palavras chamados tokens com base no contexto"
+      }
+    ],
+    "correctKey": "C"
+  },
+  {
+    "id": "rob_bateria_litio",
+    "category": "Robôs e IA",
+    "question": "Qual elemento leve está no coração das baterias recarregáveis de celulares, notebooks e carros elétricos? A, mercúrio; B, lítio; ou C, ferro fundido?",
+    "answer": "B, lítio",
+    "funFact": "As baterias de íon-lítio guardam muita energia em pouco peso e renderam o Prêmio Nobel de Química de 2019.",
+    "shortQuestion": "Qual elemento leve está no coração das baterias recarregáveis de celulares, notebooks e carros elétricos?",
+    "options": [
+      {
+        "key": "A",
+        "label": "mercúrio"
+      },
+      {
+        "key": "B",
+        "label": "lítio"
+      },
+      {
+        "key": "C",
+        "label": "ferro fundido"
+      }
+    ],
+    "correctKey": "B"
+  },
+  {
+    "id": "rob_criptografia",
+    "category": "Robôs e IA",
+    "question": "O que faz o cadeado HTTPS no navegador quando você acessa um site bancário ou envia dados? A, deixa a tela mais brilhante; B, aumenta o volume do som; ou C, criptografa a comunicação para proteger seus dados contra interceptação?",
+    "answer": "C, criptografa a comunicação para proteger seus dados contra interceptação",
+    "funFact": "A criptografia moderna usa matemática avançada para embaralhar os dados em trânsito na internet.",
+    "shortQuestion": "O que faz o cadeado HTTPS no navegador quando você acessa um site bancário ou envia dados?",
+    "options": [
+      {
+        "key": "A",
+        "label": "deixa a tela mais brilhante"
+      },
+      {
+        "key": "B",
+        "label": "aumenta o volume do som"
+      },
+      {
+        "key": "C",
+        "label": "criptografa a comunicação para proteger seus dados contra interceptação"
+      }
+    ],
+    "correctKey": "C"
+  },
+  {
+    "id": "rob_drones_sensores",
+    "category": "Robôs e IA",
+    "question": "Por que um drone quadricóptero consegue ficar paradinho no ar mesmo batendo vento? A, porque é mais leve que o ar; B, porque tem giroscópios, acelerômetros e computadores ajustando os motores centenas de vezes por segundo; ou C, porque usa fios invisíveis?",
+    "answer": "B, porque tem giroscópios, acelerômetros e computadores ajustando os motores centenas de vezes por segundo",
+    "funFact": "Sensores inerciais medem qualquer inclinação mínima e corrigem a rotação de cada hélice instantaneamente.",
+    "shortQuestion": "Por que um drone quadricóptero consegue ficar paradinho no ar mesmo batendo vento?",
+    "options": [
+      {
+        "key": "A",
+        "label": "porque é mais leve que o ar"
+      },
+      {
+        "key": "B",
+        "label": "porque tem giroscópios, acelerômetros e computadores ajustando os motores centenas de vezes por segundo"
+      },
+      {
+        "key": "C",
+        "label": "porque usa fios invisíveis"
+      }
+    ],
+    "correctKey": "B"
+  },
+  {
+    "id": "rob_alucinacao_ia",
+    "category": "Robôs e IA",
+    "question": "Verdadeiro ou falso: modelos de inteligência artificial nunca cometem erros nem inventam informações quando não consultam fontes?",
+    "answer": "Falso",
+    "funFact": "IAs podem alucinar fatos se não usarem bases confiáveis; por isso a Sibem consulta o Guia oficial MCTI/UFF via RAG.",
+    "shortQuestion": "Modelos de inteligência artificial nunca cometem erros nem inventam informações quando não consultam fontes?",
+    "options": [
+      {
+        "key": "V",
+        "label": "Verdadeiro"
+      },
+      {
+        "key": "F",
+        "label": "Falso"
+      }
+    ],
+    "correctKey": "F"
+  },
+  {
+    "id": "rob_visao_computacional",
+    "category": "Robôs e IA",
+    "question": "Verdadeiro ou falso: a visão computacional já ajuda médicos a detectar sinais precoces de doenças em exames de imagem?",
+    "answer": "Verdadeiro",
+    "funFact": "Modelos de IA treinados em milhares de radiografias e ressonâncias apoiam o diagnóstico médico com mais agilidade.",
+    "shortQuestion": "A visão computacional já ajuda médicos a detectar sinais precoces de doenças em exames de imagem?",
+    "options": [
+      {
+        "key": "V",
+        "label": "Verdadeiro"
+      },
+      {
+        "key": "F",
+        "label": "Falso"
+      }
+    ],
+    "correctKey": "V"
+  },
+  {
+    "id": "rob_transistor_tamanho",
+    "category": "Robôs e IA",
+    "question": "Verdadeiro ou falso: um processador de celular moderno tem no máximo alguns milhares de transistores do tamanho de grãos de arroz?",
+    "answer": "Falso",
+    "funFact": "Chips atuais reúnem dezenas de bilhões de transistores em escala nanométrica, menores do que um vírus.",
+    "shortQuestion": "Um processador de celular moderno tem no máximo alguns milhares de transistores do tamanho de grãos de arroz?",
+    "options": [
+      {
+        "key": "V",
+        "label": "Verdadeiro"
+      },
+      {
+        "key": "F",
+        "label": "Falso"
+      }
+    ],
+    "correctKey": "F"
+  },
+  {
+    "id": "rob_bluetooth_nome",
+    "category": "Robôs e IA",
+    "question": "Verdadeiro ou falso: a tecnologia Bluetooth recebeu esse nome em homenagem a um antigo rei viking que unificou tribos na Escandinávia?",
+    "answer": "Verdadeiro",
+    "funFact": "O rei Harald Blåtand, Dente Azul, inspirou o nome e até o símbolo do Bluetooth, que junta duas runas vikings.",
+    "shortQuestion": "A tecnologia Bluetooth recebeu esse nome em homenagem a um antigo rei viking que unificou tribos na Escandinávia?",
+    "options": [
+      {
+        "key": "V",
+        "label": "Verdadeiro"
+      },
+      {
+        "key": "F",
+        "label": "Falso"
+      }
+    ],
+    "correctKey": "V"
+  },
+  {
+    "id": "rob_realidade_aumentada",
+    "category": "Robôs e IA",
+    "question": "Verdadeiro ou falso: a realidade aumentada mistura elementos digitais sobre a imagem do mundo real visto pela câmera ou por óculos especiais?",
+    "answer": "Verdadeiro",
+    "funFact": "Ela já é usada em museus, cirurgias, manutenção industrial e jogos para sobrepor informações ao ambiente real.",
+    "shortQuestion": "A realidade aumentada mistura elementos digitais sobre a imagem do mundo real visto pela câmera ou por óculos especiais?",
+    "options": [
+      {
+        "key": "V",
+        "label": "Verdadeiro"
+      },
+      {
+        "key": "F",
+        "label": "Falso"
+      }
+    ],
+    "correctKey": "V"
+  },
+  {
+    "id": "cie_fotossintese",
+    "category": "Ciência e Natureza",
+    "question": "Na fotossíntese, o que as plantas absorvem do ar para produzir seu alimento e liberar oxigênio? A, gás carbônico (CO2); B, vapor de ferro; ou C, gás hélio?",
+    "answer": "A, gás carbônico (CO2)",
+    "funFact": "Usando luz solar, água e gás carbônico, plantas e algas produzem glicose e renovam o oxigênio que respiramos.",
+    "shortQuestion": "Na fotossíntese, o que as plantas absorvem do ar para produzir seu alimento e liberar oxigênio?",
+    "options": [
+      {
+        "key": "A",
+        "label": "gás carbônico (CO2)"
+      },
+      {
+        "key": "B",
+        "label": "vapor de ferro"
+      },
+      {
+        "key": "C",
+        "label": "gás hélio"
+      }
+    ],
+    "correctKey": "A"
+  },
+  {
+    "id": "cie_tardigrado",
+    "category": "Ciência e Natureza",
+    "question": "Qual animal microscópico apelidado de urso-d'água consegue sobreviver até ao vácuo do espaço e à radiação extrema? A, a joaninha; B, o tardígrado; ou C, o cavalo-marinho?",
+    "answer": "B, o tardígrado",
+    "funFact": "Os tardígrados entram em estado de dormência extrema chamado criptobiose e resistem a temperaturas extremas.",
+    "shortQuestion": "Qual animal microscópico apelidado de urso-d'água consegue sobreviver até ao vácuo do espaço e à radiação extrema?",
+    "options": [
+      {
+        "key": "A",
+        "label": "a joaninha"
+      },
+      {
+        "key": "B",
+        "label": "o tardígrado"
+      },
+      {
+        "key": "C",
+        "label": "o cavalo-marinho"
+      }
+    ],
+    "correctKey": "B"
+  },
+  {
+    "id": "cie_arco_iris",
+    "category": "Ciência e Natureza",
+    "question": "Por que o arco-íris aparece com várias cores quando o Sol brilha depois da chuva? A, as nuvens soltam tinta; B, as gotas de água separam a luz branca do Sol em várias cores por refração; ou C, o vento pinta o céu?",
+    "answer": "B, as gotas de água separam a luz branca do Sol em várias cores por refração",
+    "funFact": "Cada gotinha funciona como um pequeno prisma, separando o espectro de cores que compõe a luz solar.",
+    "shortQuestion": "Por que o arco-íris aparece com várias cores quando o Sol brilha depois da chuva?",
+    "options": [
+      {
+        "key": "A",
+        "label": "as nuvens soltam tinta"
+      },
+      {
+        "key": "B",
+        "label": "as gotas de água separam a luz branca do Sol em várias cores por refração"
+      },
+      {
+        "key": "C",
+        "label": "o vento pinta o céu"
+      }
+    ],
+    "correctKey": "B"
+  },
+  {
+    "id": "cie_coracao_batidas",
+    "category": "Ciência e Natureza",
+    "question": "Aproximadamente quantas vezes o coração de uma pessoa adulta bate em um único dia? A, cerca de cem mil vezes; B, cerca de dez milhões de vezes; ou C, cerca de mil vezes?",
+    "answer": "A, cerca de cem mil vezes",
+    "funFact": "Batendo perto de 70 vezes por minuto, o coração bombeia milhares de litros de sangue todos os dias sem parar.",
+    "shortQuestion": "Aproximadamente quantas vezes o coração de uma pessoa adulta bate em um único dia?",
+    "options": [
+      {
+        "key": "A",
+        "label": "cerca de cem mil vezes"
+      },
+      {
+        "key": "B",
+        "label": "cerca de dez milhões de vezes"
+      },
+      {
+        "key": "C",
+        "label": "cerca de mil vezes"
+      }
+    ],
+    "correctKey": "A"
+  },
+  {
+    "id": "cie_vacinas",
+    "category": "Ciência e Natureza",
+    "question": "Como as vacinas protegem o nosso corpo contra vírus e bactérias perigosas? A, treinando o sistema imunológico a reconhecer e combater o invasor rapidamente; B, criando uma casca de metal na pele; ou C, congelando o sangue?",
+    "answer": "A, treinando o sistema imunológico a reconhecer e combater o invasor rapidamente",
+    "funFact": "A vacina ensina os glóbulos brancos a produzir anticorpos e memória imunológica sem precisar passar pela doença grave.",
+    "shortQuestion": "Como as vacinas protegem o nosso corpo contra vírus e bactérias perigosas?",
+    "options": [
+      {
+        "key": "A",
+        "label": "treinando o sistema imunológico a reconhecer e combater o invasor rapidamente"
+      },
+      {
+        "key": "B",
+        "label": "criando uma casca de metal na pele"
+      },
+      {
+        "key": "C",
+        "label": "congelando o sangue"
+      }
+    ],
+    "correctKey": "A"
+  },
+  {
+    "id": "cie_bioluminescencia",
+    "category": "Ciência e Natureza",
+    "question": "Como vaga-lumes e alguns peixes do fundo do mar conseguem brilhar no escuro? A, porque engolem pilhas; B, porque refletem faróis de carro; ou C, por uma reação química chamada bioluminescência?",
+    "answer": "C, por uma reação química chamada bioluminescência",
+    "funFact": "Na bioluminescência, quase toda a energia química vira luz fria, sem esquentar o corpo do animal.",
+    "shortQuestion": "Como vaga-lumes e alguns peixes do fundo do mar conseguem brilhar no escuro?",
+    "options": [
+      {
+        "key": "A",
+        "label": "porque engolem pilhas"
+      },
+      {
+        "key": "B",
+        "label": "porque refletem faróis de carro"
+      },
+      {
+        "key": "C",
+        "label": "por uma reação química chamada bioluminescência"
+      }
+    ],
+    "correctKey": "C"
+  },
+  {
+    "id": "cie_abelhas",
+    "category": "Ciência e Natureza",
+    "question": "Por que as abelhas são consideradas essenciais para a alimentação humana? A, porque espantam tubarões; B, porque fabricam sal; ou C, porque polinizam grande parte das frutas, legumes e sementes que comemos?",
+    "answer": "C, porque polinizam grande parte das frutas, legumes e sementes que comemos",
+    "funFact": "Ao visitar flores atrás de néctar, as abelhas levam pólen de uma planta à outra e garantem a produção de alimentos.",
+    "shortQuestion": "Por que as abelhas são consideradas essenciais para a alimentação humana?",
+    "options": [
+      {
+        "key": "A",
+        "label": "porque espantam tubarões"
+      },
+      {
+        "key": "B",
+        "label": "porque fabricam sal"
+      },
+      {
+        "key": "C",
+        "label": "porque polinizam grande parte das frutas, legumes e sementes que comemos"
+      }
+    ],
+    "correctKey": "C"
+  },
+  {
+    "id": "cie_sangue_vermelho",
+    "category": "Ciência e Natureza",
+    "question": "Qual proteína rica em ferro dá a cor vermelha ao nosso sangue e transporta oxigênio? A, hemoglobina; B, queratina; ou C, clorofila?",
+    "answer": "A, hemoglobina",
+    "funFact": "A hemoglobina fica dentro dos glóbulos vermelhos e leva oxigênio dos pulmões para todas as células do corpo.",
+    "shortQuestion": "Qual proteína rica em ferro dá a cor vermelha ao nosso sangue e transporta oxigênio?",
+    "options": [
+      {
+        "key": "A",
+        "label": "hemoglobina"
+      },
+      {
+        "key": "B",
+        "label": "queratina"
+      },
+      {
+        "key": "C",
+        "label": "clorofila"
+      }
+    ],
+    "correctKey": "A"
+  },
+  {
+    "id": "cie_oxigenio_oceanos",
+    "category": "Ciência e Natureza",
+    "question": "De onde vem mais da metade do oxigênio produzido todos os anos na Terra? A, de microalgas e fitoplâncton nos oceanos; B, dos desertos de areia; ou C, dos vulcões?",
+    "answer": "A, de microalgas e fitoplâncton nos oceanos",
+    "funFact": "O fitoplâncton marinho faz fotossíntese em escala gigantesca e é um dos maiores pulmões do planeta.",
+    "shortQuestion": "De onde vem mais da metade do oxigênio produzido todos os anos na Terra?",
+    "options": [
+      {
+        "key": "A",
+        "label": "de microalgas e fitoplâncton nos oceanos"
+      },
+      {
+        "key": "B",
+        "label": "dos desertos de areia"
+      },
+      {
+        "key": "C",
+        "label": "dos vulcões"
+      }
+    ],
+    "correctKey": "A"
+  },
+  {
+    "id": "cie_velocidade_luz",
+    "category": "Ciência e Natureza",
+    "question": "Qual é aproximadamente a velocidade da luz no vácuo, o limite máximo do universo? A, 300 quilômetros por hora; B, 300 mil quilômetros por segundo; ou C, 3 mil metros por segundo?",
+    "answer": "B, 300 mil quilômetros por segundo",
+    "funFact": "Em apenas um segundo, um raio de luz daria cerca de sete voltas e meia ao redor da Terra.",
+    "shortQuestion": "Qual é aproximadamente a velocidade da luz no vácuo, o limite máximo do universo?",
+    "options": [
+      {
+        "key": "A",
+        "label": "300 quilômetros por hora"
+      },
+      {
+        "key": "B",
+        "label": "300 mil quilômetros por segundo"
+      },
+      {
+        "key": "C",
+        "label": "3 mil metros por segundo"
+      }
+    ],
+    "correctKey": "B"
+  },
+  {
+    "id": "cie_neuronios_sinais",
+    "category": "Ciência e Natureza",
+    "question": "Verdadeiro ou falso: o cérebro humano possui cerca de 86 bilhões de neurônios que se comunicam por sinais elétricos e químicos?",
+    "answer": "Verdadeiro",
+    "funFact": "A neurocientista brasileira Suzana Herculano-Houzel liderou o estudo famoso que chegou à contagem precisa de 86 bilhões!",
+    "shortQuestion": "O cérebro humano possui cerca de 86 bilhões de neurônios que se comunicam por sinais elétricos e químicos?",
+    "options": [
+      {
+        "key": "V",
+        "label": "Verdadeiro"
+      },
+      {
+        "key": "F",
+        "label": "Falso"
+      }
+    ],
+    "correctKey": "V"
+  },
+  {
+    "id": "cie_ecolocalizacao",
+    "category": "Ciência e Natureza",
+    "question": "Verdadeiro ou falso: golfinhos e morcegos conseguem enxergar o ambiente usando o eco de sons de alta frequência?",
+    "answer": "Verdadeiro",
+    "funFact": "A ecolocalização mede o tempo que o eco leva para voltar, criando um mapa tridimensional preciso no escuro.",
+    "shortQuestion": "Golfinhos e morcegos conseguem enxergar o ambiente usando o eco de sons de alta frequência?",
+    "options": [
+      {
+        "key": "V",
+        "label": "Verdadeiro"
+      },
+      {
+        "key": "F",
+        "label": "Falso"
+      }
+    ],
+    "correctKey": "V"
+  },
+  {
+    "id": "cie_tabela_periodica",
+    "category": "Ciência e Natureza",
+    "question": "Verdadeiro ou falso: o ouro é o elemento químico mais abundante em todo o universo?",
+    "answer": "Falso",
+    "funFact": "O elemento mais abundante do universo é o hidrogênio, representando cerca de 75% de toda a matéria comum.",
+    "shortQuestion": "O ouro é o elemento químico mais abundante em todo o universo?",
+    "options": [
+      {
+        "key": "V",
+        "label": "Verdadeiro"
+      },
+      {
+        "key": "F",
+        "label": "Falso"
+      }
+    ],
+    "correctKey": "F"
+  },
+  {
+    "id": "cie_pele_orgao",
+    "category": "Ciência e Natureza",
+    "question": "Verdadeiro ou falso: o coração é o maior órgão do corpo humano em extensão e peso?",
+    "answer": "Falso",
+    "funFact": "O maior órgão do corpo humano é a pele, que protege contra micróbios e regula nossa temperatura.",
+    "shortQuestion": "O coração é o maior órgão do corpo humano em extensão e peso?",
+    "options": [
+      {
+        "key": "V",
+        "label": "Verdadeiro"
+      },
+      {
+        "key": "F",
+        "label": "Falso"
+      }
+    ],
+    "correctKey": "F"
+  },
+  {
+    "id": "cie_dna_comprimento",
+    "category": "Ciência e Natureza",
+    "question": "Verdadeiro ou falso: se esticássemos o DNA de uma única célula humana em linha reta, ele mediria cerca de dois metros de comprimento?",
+    "answer": "Verdadeiro",
+    "funFact": "Esse fio de dois metros cabe dentro de um núcleo microscópico porque fica enrolado de forma super compacta.",
+    "shortQuestion": "Se esticássemos o DNA de uma única célula humana em linha reta, ele mediria cerca de dois metros de comprimento?",
+    "options": [
+      {
+        "key": "V",
+        "label": "Verdadeiro"
+      },
+      {
+        "key": "F",
+        "label": "Falso"
+      }
+    ],
+    "correctKey": "V"
+  },
+  {
+    "id": "din_pangeia",
+    "category": "Dinossauros e Terra",
+    "question": "Qual é o nome do antigo supercontinente que reunia quase todas as terras da Terra há mais de 200 milhões de anos? A, Atlântida; B, Pangeia; ou C, Nárnia?",
+    "answer": "B, Pangeia",
+    "funFact": "Com o movimento das placas tectônicas, a Pangeia se partiu aos poucos até formar os continentes atuais.",
+    "shortQuestion": "Qual é o nome do antigo supercontinente que reunia quase todas as terras da Terra há mais de 200 milhões de anos?",
+    "options": [
+      {
+        "key": "A",
+        "label": "Atlântida"
+      },
+      {
+        "key": "B",
+        "label": "Pangeia"
+      },
+      {
+        "key": "C",
+        "label": "Nárnia"
+      }
+    ],
+    "correctKey": "B"
+  },
+  {
+    "id": "din_fossa_marianas",
+    "category": "Dinossauros e Terra",
+    "question": "Qual é o ponto mais profundo conhecido dos oceanos da Terra, com quase 11 quilômetros de profundidade? A, Fossa das Marianas; B, Canal do Panamá; ou C, Lagoa Rodrigo de Freitas?",
+    "answer": "A, Fossa das Marianas",
+    "funFact": "A Fossa das Marianas no Oceano Pacífico é tão funda que o Monte Everest inteiro caberia lá dentro com folga.",
+    "shortQuestion": "Qual é o ponto mais profundo conhecido dos oceanos da Terra, com quase 11 quilômetros de profundidade?",
+    "options": [
+      {
+        "key": "A",
+        "label": "Fossa das Marianas"
+      },
+      {
+        "key": "B",
+        "label": "Canal do Panamá"
+      },
+      {
+        "key": "C",
+        "label": "Lagoa Rodrigo de Freitas"
+      }
+    ],
+    "correctKey": "A"
+  },
+  {
+    "id": "din_asteroide",
+    "category": "Dinossauros e Terra",
+    "question": "O que os cientistas apontam como principal gatilho da extinção dos dinossauros não-avianos há 66 milhões de anos? A, uma nevasca de um dia; B, o impacto de um grande asteroide na região do México atual; ou C, a falta de espaço nas florestas?",
+    "answer": "B, o impacto de um grande asteroide na região do México atual",
+    "funFact": "A cratera de Chicxulub, na Península de Yucatán, guarda as marcas do impacto que levantou poeira e mudou o clima global.",
+    "shortQuestion": "O que os cientistas apontam como principal gatilho da extinção dos dinossauros não-avianos há 66 milhões de anos?",
+    "options": [
+      {
+        "key": "A",
+        "label": "uma nevasca de um dia"
+      },
+      {
+        "key": "B",
+        "label": "o impacto de um grande asteroide na região do México atual"
+      },
+      {
+        "key": "C",
+        "label": "a falta de espaço nas florestas"
+      }
+    ],
+    "correctKey": "B"
+  },
+  {
+    "id": "din_placas_tectonicas",
+    "category": "Dinossauros e Terra",
+    "question": "O que causa a maioria dos grandes terremotos e a formação de cordilheiras como os Andes? A, o movimento e choque das placas tectônicas; B, o giro dos furacões; ou C, o peso das nuvens?",
+    "answer": "A, o movimento e choque das placas tectônicas",
+    "funFact": "A crosta terrestre é dividida em grandes placas que deslizam alguns centímetros por ano sobre o manto quente.",
+    "shortQuestion": "O que causa a maioria dos grandes terremotos e a formação de cordilheiras como os Andes?",
+    "options": [
+      {
+        "key": "A",
+        "label": "o movimento e choque das placas tectônicas"
+      },
+      {
+        "key": "B",
+        "label": "o giro dos furacões"
+      },
+      {
+        "key": "C",
+        "label": "o peso das nuvens"
+      }
+    ],
+    "correctKey": "A"
+  },
+  {
+    "id": "din_camada_ozonio",
+    "category": "Dinossauros e Terra",
+    "question": "Qual é a principal função da camada de ozônio na atmosfera da Terra? A, produzir chuva de meteoros; B, filtrar grande parte da radiação ultravioleta perigosa do Sol; ou C, aumentar o calor nas praias?",
+    "answer": "B, filtrar grande parte da radiação ultravioleta perigosa do Sol",
+    "funFact": "Graças ao Protocolo de Montreal, que baniu gases CFC, a camada de ozônio vem se recuperando ao longo das décadas.",
+    "shortQuestion": "Qual é a principal função da camada de ozônio na atmosfera da Terra?",
+    "options": [
+      {
+        "key": "A",
+        "label": "produzir chuva de meteoros"
+      },
+      {
+        "key": "B",
+        "label": "filtrar grande parte da radiação ultravioleta perigosa do Sol"
+      },
+      {
+        "key": "C",
+        "label": "aumentar o calor nas praias"
+      }
+    ],
+    "correctKey": "B"
+  },
+  {
+    "id": "din_aurora_boreal",
+    "category": "Dinossauros e Terra",
+    "question": "O que provoca as luzes coloridas das auroras boreal e austral perto dos polos? A, fumaça de aviões; B, refletores gigantes escondidos no gelo; ou C, partículas do vento solar interagindo com o campo magnético e gases da atmosfera?",
+    "answer": "C, partículas do vento solar interagindo com o campo magnético e gases da atmosfera",
+    "funFact": "Quando partículas carregadas do Sol batem no oxigênio e nitrogênio da alta atmosfera, o céu brilha em verde, rosa e violeta.",
+    "shortQuestion": "O que provoca as luzes coloridas das auroras boreal e austral perto dos polos?",
+    "options": [
+      {
+        "key": "A",
+        "label": "fumaça de aviões"
+      },
+      {
+        "key": "B",
+        "label": "refletores gigantes escondidos no gelo"
+      },
+      {
+        "key": "C",
+        "label": "partículas do vento solar interagindo com o campo magnético e gases da atmosfera"
+      }
+    ],
+    "correctKey": "C"
+  },
+  {
+    "id": "din_nucleo_ferro",
+    "category": "Dinossauros e Terra",
+    "question": "Verdadeiro ou falso: o núcleo da Terra é feito principalmente de ferro e níquel e gera o campo magnético que nos protege da radiação solar?",
+    "answer": "Verdadeiro",
+    "funFact": "O movimento do ferro líquido no núcleo externo funciona como um dínamo gigante que cria o escudo magnético terrestre.",
+    "shortQuestion": "O núcleo da Terra é feito principalmente de ferro e níquel e gera o campo magnético que nos protege da radiação solar?",
+    "options": [
+      {
+        "key": "V",
+        "label": "Verdadeiro"
+      },
+      {
+        "key": "F",
+        "label": "Falso"
+      }
+    ],
+    "correctKey": "V"
+  },
+  {
+    "id": "din_recifes_coral",
+    "category": "Dinossauros e Terra",
+    "question": "Verdadeiro ou falso: os corais que formam recifes marinhos são rochas sem vida e não abrigam animais?",
+    "answer": "Falso",
+    "funFact": "Corais são animais vivos e os recifes abrigam cerca de um quarto de toda a vida marinha dos oceanos.",
+    "shortQuestion": "Os corais que formam recifes marinhos são rochas sem vida e não abrigam animais?",
+    "options": [
+      {
+        "key": "V",
+        "label": "Verdadeiro"
+      },
+      {
+        "key": "F",
+        "label": "Falso"
+      }
+    ],
+    "correctKey": "F"
+  },
+  {
+    "id": "din_paleontologia",
+    "category": "Dinossauros e Terra",
+    "question": "Verdadeiro ou falso: a ciência que estuda fósseis para reconstruir a história da vida antiga na Terra se chama paleontologia?",
+    "answer": "Verdadeiro",
+    "funFact": "No Brasil, regiões como a Bacia do Araripe no Ceará e o Triângulo Mineiro são famosas mundialmente por fósseis incríveis.",
+    "shortQuestion": "A ciência que estuda fósseis para reconstruir a história da vida antiga na Terra se chama paleontologia?",
+    "options": [
+      {
+        "key": "V",
+        "label": "Verdadeiro"
+      },
+      {
+        "key": "F",
+        "label": "Falso"
+      }
+    ],
+    "correctKey": "V"
+  },
+  {
+    "id": "din_dinossauros_penas",
+    "category": "Dinossauros e Terra",
+    "question": "Verdadeiro ou falso: nenhum dinossauro jamais teve penas antes do surgimento dos pássaros modernos?",
+    "answer": "Falso",
+    "funFact": "Fósseis mostram várias espécies de dinossauros com penas coloridas muito antes das aves modernas existirem.",
+    "shortQuestion": "Nenhum dinossauro jamais teve penas antes do surgimento dos pássaros modernos?",
+    "options": [
+      {
+        "key": "V",
+        "label": "Verdadeiro"
+      },
+      {
+        "key": "F",
+        "label": "Falso"
+      }
+    ],
+    "correctKey": "F"
   }
 ]

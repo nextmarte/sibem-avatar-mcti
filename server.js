@@ -563,8 +563,8 @@ function pickFreshQuizQuestion(st, history = []) {
     }
   }
 
-  // Prefer questions not recently shown to other visitors at the booth
-  const recentBoothSet = new Set(recentGlobalQuizIds.slice(-25));
+  // Prefer questions not recently shown to other visitors at the booth (last 75 of 150 = 5 full games!)
+  const recentBoothSet = new Set(recentGlobalQuizIds.slice(-75));
   const boothFresh = pool.filter((q) => !recentBoothSet.has(q.id));
   const primaryPool = boothFresh.length > 0 ? boothFresh : pool;
 
@@ -574,11 +574,11 @@ function pickFreshQuizQuestion(st, history = []) {
   st.usedIds.add(chosen.id);
   st.lastCategory = chosen.category;
 
-  // Record in booth-wide rolling history (keep last 30)
+  // Record in booth-wide rolling history (keep last 90)
   const existingIdx = recentGlobalQuizIds.indexOf(chosen.id);
   if (existingIdx >= 0) recentGlobalQuizIds.splice(existingIdx, 1);
   recentGlobalQuizIds.push(chosen.id);
-  if (recentGlobalQuizIds.length > 30) recentGlobalQuizIds.shift();
+  if (recentGlobalQuizIds.length > 90) recentGlobalQuizIds.shift();
 
   return chosen;
 }
@@ -623,11 +623,22 @@ function matchUserQuizAnswer(question, userMessage = '', quizAnswerKey = '') {
 
 function stepInteractiveQuiz(
   sessionId,
-  { userMessage = '', history = [], quizAction = '', quizAnswerKey = '', quizQuestionId = '', visitorName = '' } = {},
+  {
+    userMessage = '',
+    history = [],
+    quizAction = '',
+    quizAnswerKey = '',
+    quizQuestionId = '',
+    visitorName = '',
+    quizPlayerName = '',
+  } = {},
 ) {
   const st = getOrCreateQuizSession(sessionId);
+  const explicitPlayer = sanitizePlayerName(quizPlayerName);
   const cleanVisitor = sanitizePlayerName(visitorName);
-  if (cleanVisitor && !st.playerName) {
+  if (explicitPlayer) {
+    st.playerName = explicitPlayer;
+  } else if (cleanVisitor && !st.playerName) {
     st.playerName = cleanVisitor;
   }
   const qNorm = normalizePtText(userMessage);
@@ -651,8 +662,15 @@ function stepInteractiveQuiz(
     };
   }
 
+  if (quizAction === 'restart') {
+    const keepName = explicitPlayer || st.playerName || cleanVisitor;
+    finalizeQuizRun(st, { completed: false });
+    st.playerName = keepName;
+  }
+
   const wantsStartOrContinue =
     quizAction === 'start' ||
+    quizAction === 'restart' ||
     quizAction === 'skip' ||
     quizAction === 'answer' ||
     /\b(quiz|quizz|revanche|jogar|desafio|outra pergunta|proxima pergunta|pular|pula essa)\b/.test(qNorm);
@@ -678,7 +696,7 @@ function stepInteractiveQuiz(
   // First try deterministic matching for BOTH button clicks AND clear voice answers
   // ("Verdadeiro", "Falso", "A", "B", "C", option text, or "Pular") so screen ALWAYS advances reliably!
   let lastResult = null;
-  if (st.active && st.currentQuestion && !isSkip && quizAction !== 'start') {
+  if (st.active && st.currentQuestion && !isSkip && quizAction !== 'start' && quizAction !== 'restart') {
     if (quizAction === 'answer' && quizQuestionId && st.currentQuestion.id !== quizQuestionId) {
       // Stale click from a previous question after SSE hiccup -> re-sync UI cleanly without grading wrong question
       return {
@@ -759,13 +777,13 @@ function stepInteractiveQuiz(
 
   // Start fresh or advance to next unique question (keep usedIds rolling so back-to-back players don't repeat!)
   st.active = true;
-  if (quizAction === 'start' && st.answered === 0) {
+  if ((quizAction === 'start' || quizAction === 'restart') && st.answered === 0) {
     st.stars = 0;
     st.answered = 0;
     st.totalResponseMs = 0;
     if (QUIZ_BANK.length - st.usedIds.size < QUIZ_MAX_QUESTIONS) {
-      // Keep only the last 15 booth questions blocked so a full 15-question game has plenty of fresh questions
-      st.usedIds = new Set(recentGlobalQuizIds.slice(-15));
+      // Keep only the last 30 booth questions blocked so a full 15-question game has plenty of fresh questions
+      st.usedIds = new Set(recentGlobalQuizIds.slice(-30));
     }
   }
   let rankingInfo = getDailyRankingPayload(st.runId, false);
@@ -1902,6 +1920,17 @@ app.get('/api/admin/logs', requireLogsToken, async (req, res) => {
   res.send(chunks.join(''));
 });
 
+app.post('/api/quiz/reset', (req, res) => {
+  const { sessionId = '' } = req.body || {};
+  const key = String(sessionId || 'global').slice(0, 64);
+  const st = sessionQuizState.get(key);
+  if (st) {
+    finalizeQuizRun(st, { completed: false });
+  }
+  const ranking = getDailyRankingPayload('', false);
+  res.json({ ok: true, ranking });
+});
+
 app.get('/api/quiz/ranking', (req, res) => {
   const sessionId = String(req.query.sessionId || '').trim().slice(0, 64);
   const st = sessionId ? sessionQuizState.get(sessionId) : null;
@@ -2327,6 +2356,7 @@ app.post('/api/ask', async (req, res) => {
     quizAction = '',
     quizAnswerKey = '',
     quizQuestionId = '',
+    quizPlayerName = '',
     cameraActive = false,
     sceneSummary = '',
     cameraSnapshotBase64 = '',
@@ -2410,6 +2440,7 @@ app.post('/api/ask', async (req, res) => {
             quizAnswerKey: String(quizAnswerKey || ''),
             quizQuestionId: String(quizQuestionId || ''),
             visitorName: String(visitorName || ''),
+            quizPlayerName: String(quizPlayerName || ''),
           })
         : null;
 

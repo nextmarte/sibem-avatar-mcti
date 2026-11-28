@@ -47,13 +47,23 @@ const quizProgressEl = document.getElementById('quiz-progress');
 const quizStarsEl = document.getElementById('quiz-stars');
 const quizTimerEl = document.getElementById('quiz-timer');
 const quizRankBtn = document.getElementById('quiz-rank-btn');
+const quizLobbyView = document.getElementById('quiz-lobby-view');
+const quizLobbyForm = document.getElementById('quiz-lobby-form');
+const quizLobbyNameInput = document.getElementById('quiz-lobby-name');
+const quizLobbyStartBtn = document.getElementById('quiz-lobby-start-btn');
+const quizLobbyRankLink = document.getElementById('quiz-lobby-rank-link');
+const quizLobbyPodium = document.getElementById('quiz-lobby-podium');
 const quizPlayView = document.getElementById('quiz-play-view');
+const quizProgressFill = document.getElementById('quiz-progress-fill');
+const quizPlayerChip = document.getElementById('quiz-player-chip');
 const quizRecordBar = document.getElementById('quiz-record-bar');
 const quizFeedbackEl = document.getElementById('quiz-feedback');
 const quizQuestionEl = document.getElementById('quiz-question');
 const quizOptionsEl = document.getElementById('quiz-options');
 const quizCloseBtn = document.getElementById('quiz-close-btn');
 const quizSkipBtn = document.getElementById('quiz-skip-btn');
+const quizRestartBtn = document.getElementById('quiz-restart-btn');
+const quizNewPlayerBtn = document.getElementById('quiz-new-player-btn');
 const quizRankingView = document.getElementById('quiz-ranking-view');
 const quizFinalBanner = document.getElementById('quiz-final-banner');
 const quizRankMeta = document.getElementById('quiz-rank-meta');
@@ -63,6 +73,7 @@ const quizRankSaveBtn = document.getElementById('quiz-rank-save-btn');
 const quizRankMsg = document.getElementById('quiz-rank-msg');
 const quizRankList = document.getElementById('quiz-rank-list');
 const quizNewRunBtn = document.getElementById('quiz-new-run-btn');
+const quizNextPlayerBtn = document.getElementById('quiz-next-player-btn');
 const quizRankBackBtn = document.getElementById('quiz-rank-back-btn');
 
 const simPanel = document.getElementById('simulator-panel');
@@ -560,7 +571,6 @@ function playSpeechBase64(b64, mime = 'audio/mpeg', speechId = '') {
 
 let frameRendering = false;
 let pendingFrameBuffer = null;
-let frameRafScheduled = false;
 let framePaintWaiters = [];
 let wsFramesReceived = 0;
 let wsLastAckedFrame = 0;
@@ -570,7 +580,7 @@ function flushWsFrameAck(force = false) {
   if (!ws || ws.readyState !== WebSocket.OPEN) return;
   if (wsFramesReceived <= wsLastAckedFrame) return;
   const now = performance.now();
-  if (!force && wsFramesReceived - wsLastAckedFrame < 2 && now - wsLastAckSentMs < 55) return;
+  if (!force && wsFramesReceived - wsLastAckedFrame < 5 && now - wsLastAckSentMs < 180) return;
   wsLastAckedFrame = wsFramesReceived;
   wsLastAckSentMs = now;
   sendWsJson({ type: 'ack', n: wsFramesReceived });
@@ -578,15 +588,11 @@ function flushWsFrameAck(force = false) {
 
 function enqueueIncomingFrame(arrayBuffer) {
   wsFramesReceived += 1;
-  // Overwrite any older un-painted burst frame immediately so TCP bursts NEVER play in fast-forward
+  // Overwrite any un-decoded older burst frame immediately so TCP bursts NEVER play in fast-forward
   pendingFrameBuffer = arrayBuffer;
   flushWsFrameAck(false);
-  if (!frameRafScheduled) {
-    frameRafScheduled = true;
-    requestAnimationFrame(() => {
-      frameRafScheduled = false;
-      void drawLatestPendingFrame();
-    });
+  if (!frameRendering) {
+    void drawLatestPendingFrame();
   }
 }
 
@@ -608,44 +614,43 @@ async function drawLatestPendingFrame() {
   if (frameRendering || !pendingFrameBuffer) return;
   frameRendering = true;
   try {
-    // Decode and paint ONLY the newest frame received for this vsync tick
-    const nextBuf = pendingFrameBuffer;
-    pendingFrameBuffer = null;
-    let bmp = null;
-    try {
-      const blob = new Blob([nextBuf], { type: 'image/jpeg' });
-      bmp = await createImageBitmap(blob);
-      if (avatarCanvas.width !== bmp.width || avatarCanvas.height !== bmp.height) {
-        avatarCanvas.width = bmp.width;
-        avatarCanvas.height = bmp.height;
-      }
-      avatarCtx.drawImage(bmp, 0, 0);
-      avatarCanvas.classList.add('live');
-      if (framePaintWaiters.length > 0) {
-        const waiters = framePaintWaiters.splice(0, framePaintWaiters.length);
-        for (const fn of waiters) fn();
-      }
-    } catch {
-      // Ignore single corrupted frame without breaking render loop
-    } finally {
-      if (bmp) {
-        try {
-          bmp.close();
-        } catch {
-          // ignore
+    while (pendingFrameBuffer) {
+      const nextBuf = pendingFrameBuffer;
+      pendingFrameBuffer = null;
+      let bmp = null;
+      try {
+        const blob = new Blob([nextBuf], { type: 'image/jpeg' });
+        bmp = await createImageBitmap(blob);
+        if (avatarCanvas.width !== bmp.width || avatarCanvas.height !== bmp.height) {
+          avatarCanvas.width = bmp.width;
+          avatarCanvas.height = bmp.height;
+        }
+        avatarCtx.drawImage(bmp, 0, 0);
+        avatarCanvas.classList.add('live');
+        if (framePaintWaiters.length > 0) {
+          const waiters = framePaintWaiters.splice(0, framePaintWaiters.length);
+          for (const fn of waiters) fn();
+        }
+      } catch {
+        // Ignore single corrupted frame without breaking render loop
+      } finally {
+        if (bmp) {
+          try {
+            bmp.close();
+          } catch {
+            // ignore
+          }
         }
       }
-      flushWsFrameAck(true);
+      // If a burst arrived during decode, yield one animation frame so it coalesces cleanly without fast-forward
+      if (pendingFrameBuffer) {
+        await new Promise((r) => requestAnimationFrame(r));
+      }
     }
   } finally {
     frameRendering = false;
-    // If a newer frame arrived while decoding, schedule on the next vsync (never tight-loop fast-forward)
-    if (pendingFrameBuffer && !frameRafScheduled) {
-      frameRafScheduled = true;
-      requestAnimationFrame(() => {
-        frameRafScheduled = false;
-        void drawLatestPendingFrame();
-      });
+    if (pendingFrameBuffer) {
+      void drawLatestPendingFrame();
     }
   }
 }
@@ -1773,12 +1778,13 @@ async function toggleWebcam() {
 
             if (landmarks?.length && faceW >= 0.08) {
               latestFaceLandmarks = landmarks;
-              if (!quizActive && !simActive && faceMissingSinceMs && Date.now() - faceMissingSinceMs > 8000) {
+              const inQuizUi = quizActive || quizViewMode !== 'closed';
+              if (!inQuizUi && !simActive && faceMissingSinceMs && Date.now() - faceMissingSinceMs > 8000) {
                 clearDepartedVisitorState();
               }
               faceMissingSinceMs = 0;
 
-              if (!visitorGreeted && !awaitingNewVisitorGreet && !quizActive && !simActive && !userSpeaking && !pttHolding && !scribeTranscribing) {
+              if (!visitorGreeted && !awaitingNewVisitorGreet && !inQuizUi && !simActive && !userSpeaking && !pttHolding && !scribeTranscribing) {
                 stableFaceFrames += 1;
                 if (
                   stableFaceFrames >= 6 &&
@@ -1793,7 +1799,7 @@ async function toggleWebcam() {
                 ) {
                   void greetNewVisitor(landmarks);
                 }
-              } else if (!quizActive && !simActive) {
+              } else if (!inQuizUi && !simActive) {
                 // Only check for foreground person-swap while completely idle (never during quiz/simulator/speech!)
                 const idleForSwap =
                   !busy &&
@@ -1880,7 +1886,7 @@ async function toggleWebcam() {
               setPipLabelCached(audience === 'child' ? 'child' : 'adult', `${visitorPrefix}${exprTag}`);
               sendGaze(nx, ny, true, 'webcam');
 
-              if (!quizActive && !simActive) {
+              if (!inQuizUi && !simActive) {
                 const headGest = detectHeadGestureFromLandmarks(landmarks, tsMs);
                 if (headGest) {
                   handleConfirmedGesture(headGest);
@@ -1892,7 +1898,7 @@ async function toggleWebcam() {
               stableFaceFrames = 0;
               candidateExpr = '';
               exprHoldStartMs = 0;
-              if (!quizActive && !simActive && !busy && !speaking && !userSpeaking && !pttHolding && !scribeTranscribing) {
+              if (!quizActive && quizViewMode === 'closed' && !simActive && !busy && !speaking && !userSpeaking && !pttHolding && !scribeTranscribing) {
                 if (!faceMissingSinceMs) faceMissingSinceMs = Date.now();
                 else if (Date.now() - faceMissingSinceMs > 8000 && (visitorGreeted || currentVisitor)) {
                   clearDepartedVisitorState();
@@ -2653,8 +2659,11 @@ interruptBtn.addEventListener('click', async () => {
   }
 });
 
+let quizViewMode = 'closed'; // 'closed' | 'lobby' | 'play' | 'ranking'
+let quizPrevViewBeforeRank = 'lobby';
 let quizRankingOpen = false;
 let quizFinishedState = false;
+let quizActivePlayerName = '';
 let latestQuizStars = 0;
 let latestQuizRanking = null;
 let quizAccumulatedMs = 0;
@@ -2690,19 +2699,116 @@ function startQuizClock(baseMs = 0) {
   quizTimerInterval = setInterval(paint, 250);
 }
 
-function setQuizRankingView(open) {
-  quizRankingOpen = Boolean(open);
-  if (quizPlayView) quizPlayView.classList.toggle('hidden', quizRankingOpen);
-  if (quizRankingView) quizRankingView.classList.toggle('hidden', !quizRankingOpen);
-  if (quizRankBtn) quizRankBtn.classList.toggle('active', quizRankingOpen);
-  if (quizRankBackBtn) quizRankBackBtn.classList.toggle('hidden', quizFinishedState);
+function setQuizPanelMode(mode) {
+  if (mode === 'ranking' && quizViewMode !== 'ranking') {
+    quizPrevViewBeforeRank = quizViewMode === 'play' ? 'play' : 'lobby';
+  }
+  quizViewMode = mode;
+  quizRankingOpen = mode === 'ranking';
+
+  if (mode === 'closed') {
+    if (quizPanel) quizPanel.classList.add('hidden');
+    if (quizBtn) quizBtn.classList.remove('active');
+    return;
+  }
+
+  setSimulatorOpen(false);
+  if (attractPill) attractPill.classList.add('hidden');
+  if (quizPanel) quizPanel.classList.remove('hidden');
+  if (quizBtn) quizBtn.classList.add('active');
+
+  if (quizLobbyView) quizLobbyView.classList.toggle('hidden', mode !== 'lobby');
+  if (quizPlayView) quizPlayView.classList.toggle('hidden', mode !== 'play');
+  if (quizRankingView) quizRankingView.classList.toggle('hidden', mode !== 'ranking');
+  if (quizRankBtn) quizRankBtn.classList.toggle('active', mode === 'ranking');
+
+  const showRunBadges = mode === 'play' || (mode === 'ranking' && quizFinishedState);
+  if (quizProgressEl) quizProgressEl.classList.toggle('hidden', !showRunBadges);
+  if (quizStarsEl) quizStarsEl.classList.toggle('hidden', !showRunBadges);
+  if (quizTimerEl) quizTimerEl.classList.toggle('hidden', !showRunBadges);
+
+  if (quizRankBackBtn) {
+    quizRankBackBtn.classList.toggle('hidden', quizFinishedState);
+    quizRankBackBtn.textContent = quizPrevViewBeforeRank === 'play' ? 'Voltar ao Quiz' : 'Voltar';
+  }
   if (quizNewRunBtn) quizNewRunBtn.classList.toggle('hidden', !quizFinishedState);
-  if (quizRankingOpen) {
-    if (quizRankNameInput && !quizRankNameInput.value.trim() && currentVisitor?.name) {
-      quizRankNameInput.value = currentVisitor.name;
+
+  if (mode === 'lobby') {
+    if (quizCatEl) quizCatEl.innerHTML = withIcon('quiz', 'Quiz 23ª SNCT', 'sb-icon-sm');
+    if (quizFinalBanner) quizFinalBanner.classList.add('hidden');
+    if (quizRankMsg) quizRankMsg.classList.add('hidden');
+    void fetchQuizRanking();
+    if (quizLobbyNameInput) {
+      setTimeout(() => quizLobbyNameInput.focus(), 60);
+    }
+  } else if (mode === 'ranking') {
+    if (quizRankNameInput && !quizRankNameInput.value.trim()) {
+      const pre = quizActivePlayerName || currentVisitor?.name || '';
+      if (pre) quizRankNameInput.value = pre;
     }
     void fetchQuizRanking();
   }
+}
+
+function openQuizLobby({ resetForNewParticipant = false } = {}) {
+  if (resetForNewParticipant) {
+    stopAudioPlayback();
+    sendWsJson({ type: 'interrupt' });
+    quizActive = false;
+    quizFinishedState = false;
+    activeQuizQuestionId = '';
+    quizActivePlayerName = '';
+    latestQuizStars = 0;
+    stopQuizClock();
+    clearDepartedVisitorState();
+    lastDepartedVisitorId = '';
+    lastDepartedAtMs = 0;
+    if (quizLobbyNameInput) quizLobbyNameInput.value = '';
+    if (quizRankNameInput) quizRankNameInput.value = '';
+    if (quizRankMsg) quizRankMsg.classList.add('hidden');
+    if (quizFinalBanner) quizFinalBanner.classList.add('hidden');
+    void fetch('/api/quiz/reset', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ sessionId: clientSessionId }),
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d?.ranking) renderQuizRanking(d.ranking);
+      })
+      .catch(() => {});
+  } else if (quizLobbyNameInput && !quizLobbyNameInput.value.trim()) {
+    const pre = quizActivePlayerName || currentVisitor?.name || '';
+    if (pre) quizLobbyNameInput.value = pre;
+  }
+  setQuizPanelMode('lobby');
+}
+
+function buildRankingRowsHtml(entries, maxQ, myRunId) {
+  if (!entries.length) {
+    return '<div class="quiz-rank-empty">Ninguém entrou no ranking hoje ainda. Seja o 1º a completar as 15 questões!</div>';
+  }
+  return entries
+    .map((entry, idx) => {
+      const pos = idx + 1;
+      const posCls = pos <= 3 ? ` rank-${pos}` : '';
+      const meCls = myRunId && entry.runId === myRunId ? ' is-me' : '';
+      const denom = Number(entry.maxQuestions || maxQ);
+      const timeTxt =
+        Number.isFinite(entry.totalTimeSec) && entry.totalTimeSec > 0
+          ? `<span class="quiz-rank-acc">${entry.totalTimeSec.toFixed(1)}s</span>`
+          : Number.isFinite(entry.accuracy)
+            ? `<span class="quiz-rank-acc">${entry.accuracy}%</span>`
+            : '';
+      return `
+        <div class="quiz-rank-row${posCls}${meCls}">
+          <span class="quiz-rank-pos">${pos}º</span>
+          <span class="quiz-rank-name">${escapeHtml(entry.name)}</span>
+          <span class="quiz-rank-score">${entry.stars}/${denom}★${timeTxt}</span>
+        </div>
+      `;
+    })
+    .join('');
 }
 
 function renderQuizRanking(rankingData) {
@@ -2728,18 +2834,10 @@ function renderQuizRanking(rankingData) {
     if (rankingData.isNewRecord && latestQuizStars >= 1) {
       quizRecordBar.classList.remove('hidden');
       quizRecordBar.classList.add('new-record');
-      quizRecordBar.innerHTML = `${withIcon('trophy', `Novo recorde do dia: ${latestQuizStars}/${maxQ}★!`, 'sb-icon-sm')}<span>Ver Top 10 →</span>`;
+      quizRecordBar.innerHTML = `${withIcon('trophy', `Novo recorde: ${latestQuizStars}/${maxQ}★!`, 'sb-icon-sm')}`;
     } else if (leader) {
       quizRecordBar.classList.remove('hidden', 'new-record');
-      const rankHint = rankingData.myRank
-        ? `Você está em #${rankingData.myRank}`
-        : latestQuizStars >= 1
-          ? 'Salvar meu nome →'
-          : 'Ver Top 10 →';
-      quizRecordBar.innerHTML = `${withIcon('trophy', `Líder hoje: ${leader.name} (${leader.stars}/${maxQ}★${fmtLeaderTime(leader)})`, 'sb-icon-sm')}<span>${escapeHtml(rankHint)}</span>`;
-    } else if (latestQuizStars >= 1) {
-      quizRecordBar.classList.remove('hidden', 'new-record');
-      quizRecordBar.innerHTML = `${withIcon('trophy', 'Seja o 1º no Ranking de Hoje!', 'sb-icon-sm')}<span>Salvar nome →</span>`;
+      quizRecordBar.innerHTML = `${withIcon('trophy', `Líder: ${leader.name} (${leader.stars}/${maxQ}${fmtLeaderTime(leader)})`, 'sb-icon-sm')}`;
     } else {
       quizRecordBar.classList.add('hidden');
     }
@@ -2751,32 +2849,10 @@ function renderQuizRanking(rankingData) {
   }
 
   if (quizRankList) {
-    if (top.length === 0) {
-      quizRankList.innerHTML =
-        '<div class="quiz-rank-empty">Ninguém entrou no ranking hoje ainda. Responda o desafio de 15 questões e salve seu nome!</div>';
-    } else {
-      quizRankList.innerHTML = top
-        .map((entry, idx) => {
-          const pos = idx + 1;
-          const posCls = pos <= 3 ? ` rank-${pos}` : '';
-          const meCls = rankingData.myRunId && entry.runId === rankingData.myRunId ? ' is-me' : '';
-          const denom = Number(entry.maxQuestions || maxQ);
-          const timeTxt =
-            Number.isFinite(entry.totalTimeSec) && entry.totalTimeSec > 0
-              ? `<span class="quiz-rank-acc">${entry.totalTimeSec.toFixed(1)}s</span>`
-              : Number.isFinite(entry.accuracy)
-                ? `<span class="quiz-rank-acc">${entry.accuracy}%</span>`
-                : '';
-          return `
-            <div class="quiz-rank-row${posCls}${meCls}">
-              <span class="quiz-rank-pos">${pos}º</span>
-              <span class="quiz-rank-name">${escapeHtml(entry.name)}</span>
-              <span class="quiz-rank-score">${entry.stars}/${denom}★${timeTxt}</span>
-            </div>
-          `;
-        })
-        .join('');
-    }
+    quizRankList.innerHTML = buildRankingRowsHtml(top, maxQ, rankingData.myRunId);
+  }
+  if (quizLobbyPodium) {
+    quizLobbyPodium.innerHTML = buildRankingRowsHtml(top.slice(0, 3), maxQ, rankingData.myRunId);
   }
 }
 
@@ -2808,10 +2884,8 @@ function renderQuizPanel(payload) {
     quizFinishedState = false;
     activeQuizQuestionId = '';
     stopQuizClock();
-    setQuizRankingView(false);
     if (quizFinalBanner) quizFinalBanner.classList.add('hidden');
-    quizPanel.classList.add('hidden');
-    if (quizBtn) quizBtn.classList.remove('active');
+    setQuizPanelMode('closed');
     return;
   }
 
@@ -2819,13 +2893,16 @@ function renderQuizPanel(payload) {
   const answered = Number(payload.answered || 0);
   const stars = Number(payload.stars || 0);
   latestQuizStars = stars;
-  setSimulatorOpen(false);
-  if (attractPill) attractPill.classList.add('hidden');
-  quizPanel.classList.remove('hidden');
-  if (quizBtn) quizBtn.classList.add('active');
+  if (payload.playerName) {
+    quizActivePlayerName = String(payload.playerName).trim();
+  }
+  const displayPlayer = quizActivePlayerName || currentVisitor?.name || 'Visitante';
 
   if (quizStarsEl) {
     quizStarsEl.innerHTML = withIcon('star', `${stars}/${maxQ}`, 'sb-icon-sm');
+  }
+  if (quizPlayerChip) {
+    quizPlayerChip.innerHTML = withIcon('adult', displayPlayer, 'sb-icon-sm');
   }
 
   // Completed all 15 questions -> open Final Result + Ranking view automatically!
@@ -2835,19 +2912,29 @@ function renderQuizPanel(payload) {
     activeQuizQuestionId = '';
     stopQuizClock();
     if (quizProgressEl) quizProgressEl.textContent = `${maxQ}/${maxQ}`;
-    if (quizTimerEl) quizTimerEl.textContent = formatQuizSeconds(payload.totalResponseMs || (payload.totalTimeSec || 0) * 1000);
+    const finalMs = payload.totalResponseMs || (payload.totalTimeSec || 0) * 1000;
+    if (quizTimerEl) quizTimerEl.textContent = formatQuizSeconds(finalMs);
     if (quizFinalBanner) {
       const totalSec = Number(payload.totalTimeSec || 0).toFixed(1);
-      const avgSec = Number(payload.avgResponseSec || 0).toFixed(1);
-      const recLine = payload.ranking?.isNewRecord ? ' 🏆 Novo recorde do dia!' : '';
-      quizFinalBanner.innerHTML = `<strong>Desafio de ${maxQ} questões concluído!${recLine}</strong>Você acertou <b>${stars} de ${maxQ}</b> em <b>${totalSec}s</b> (média ${avgSec}s/questão). Salve seu nome abaixo para entrar no Ranking de Hoje!`;
+      const posStr = payload.ranking?.myRank ? `#${payload.ranking.myRank} Hoje` : 'Salve seu nome';
+      const titleLine = payload.ranking?.isNewRecord
+        ? `🏆 NOVO RECORDE DO DIA! (${escapeHtml(displayPlayer)})`
+        : `Desafio concluído, ${escapeHtml(displayPlayer)}!`;
+      quizFinalBanner.innerHTML = `
+        <strong>${titleLine}</strong>
+        <div class="quiz-final-metrics">
+          <div class="quiz-final-metric"><strong>${stars}/${maxQ}</strong><span>Acertos</span></div>
+          <div class="quiz-final-metric"><strong>${totalSec}s</strong><span>Tempo</span></div>
+          <div class="quiz-final-metric"><strong>${escapeHtml(posStr)}</strong><span>Ranking</span></div>
+        </div>
+      `;
       quizFinalBanner.classList.remove('hidden');
     }
     if (quizRankNameInput && !quizRankNameInput.value.trim()) {
-      const prefill = payload.playerName || currentVisitor?.name || '';
+      const prefill = quizActivePlayerName || currentVisitor?.name || '';
       if (prefill) quizRankNameInput.value = prefill;
     }
-    setQuizRankingView(true);
+    setQuizPanelMode('ranking');
     if (quizRankNameInput && !quizRankNameInput.value.trim()) {
       setTimeout(() => quizRankNameInput.focus(), 120);
     }
@@ -2860,17 +2947,16 @@ function renderQuizPanel(payload) {
   quizFinishedState = false;
   activeQuizQuestionId = String(payload.questionId || '');
   if (quizFinalBanner) quizFinalBanner.classList.add('hidden');
-  if (quizProgressEl) {
-    const curNum = Math.min(maxQ, answered + 1);
-    quizProgressEl.textContent = `${curNum}/${maxQ}`;
-  }
+  const curNum = Math.min(maxQ, answered + 1);
+  if (quizProgressEl) quizProgressEl.textContent = `${curNum}/${maxQ}`;
+  if (quizProgressFill) quizProgressFill.style.width = `${Math.max(6, Math.round((curNum / maxQ) * 100))}%`;
   startQuizClock(payload.totalResponseMs || 0);
-  if (quizRankingOpen) setQuizRankingView(false);
+  setQuizPanelMode('play');
   if (!wasActive && !payload.ranking) {
     void fetchQuizRanking();
   }
   if (quizRankNameInput && !quizRankNameInput.value.trim()) {
-    const prefill = payload.playerName || currentVisitor?.name || '';
+    const prefill = quizActivePlayerName || currentVisitor?.name || '';
     if (prefill) quizRankNameInput.value = prefill;
   }
   if (payload.ranking) {
@@ -2925,11 +3011,43 @@ function renderQuizPanel(payload) {
 if (quizBtn) {
   quizBtn.addEventListener('click', () => {
     if (busy) return;
-    if (quizActive) {
-      void runTurn({ userMessage: 'Sair do quiz', mode: 'chat', quizAction: 'exit' });
+    if (quizViewMode !== 'closed') {
+      const wasRunning = quizActive;
+      renderQuizPanel({ active: false });
+      if (wasRunning && liveMode) {
+        void runTurn({ userMessage: 'Sair do quiz', mode: 'chat', quizAction: 'exit' });
+      }
     } else {
-      void runTurn({ userMessage: 'Vamos começar o quiz da 23ª SNCT!', mode: 'chat', quizAction: 'start' });
+      openQuizLobby({ resetForNewParticipant: false });
     }
+  });
+}
+
+if (quizLobbyForm) {
+  quizLobbyForm.addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    if (busy) return;
+    const typedName = String(quizLobbyNameInput?.value || '').trim().slice(0, 28);
+    quizActivePlayerName = typedName;
+    if (typedName.length >= 2) {
+      rememberVisitorName(typedName);
+      if (quizRankNameInput) quizRankNameInput.value = typedName;
+    }
+    const startMsg = typedName
+      ? `Meu nome é ${typedName}, vamos começar o desafio de 15 questões da 23ª SNCT!`
+      : 'Vamos começar o desafio de 15 questões da 23ª SNCT!';
+    void runTurn({
+      userMessage: startMsg,
+      mode: 'chat',
+      quizAction: 'start',
+      quizPlayerName: typedName,
+    });
+  });
+}
+
+if (quizLobbyRankLink) {
+  quizLobbyRankLink.addEventListener('click', () => {
+    setQuizPanelMode('ranking');
   });
 }
 
@@ -2950,15 +3068,47 @@ if (quizSkipBtn) {
   });
 }
 
+if (quizRestartBtn) {
+  quizRestartBtn.addEventListener('click', () => {
+    if (busy) return;
+    quizFinishedState = false;
+    const pName = quizActivePlayerName || currentVisitor?.name || '';
+    void runTurn({
+      userMessage: 'Reiniciar o desafio de 15 questões do começo!',
+      mode: 'chat',
+      quizAction: 'restart',
+      quizPlayerName: pName,
+    });
+  });
+}
+
+if (quizNewPlayerBtn) {
+  quizNewPlayerBtn.addEventListener('click', () => {
+    if (busy) return;
+    openQuizLobby({ resetForNewParticipant: true });
+  });
+}
+
+if (quizNextPlayerBtn) {
+  quizNextPlayerBtn.addEventListener('click', () => {
+    if (busy) return;
+    openQuizLobby({ resetForNewParticipant: true });
+  });
+}
+
 if (quizRankBtn) {
   quizRankBtn.addEventListener('click', () => {
-    setQuizRankingView(!quizRankingOpen);
+    if (quizViewMode === 'ranking') {
+      setQuizPanelMode(quizFinishedState ? 'lobby' : quizPrevViewBeforeRank);
+    } else {
+      setQuizPanelMode('ranking');
+    }
   });
 }
 
 if (quizRecordBar) {
   quizRecordBar.addEventListener('click', () => {
-    setQuizRankingView(true);
+    setQuizPanelMode('ranking');
     if (quizRankNameInput && !quizRankNameInput.value.trim()) {
       quizRankNameInput.focus();
     }
@@ -2967,7 +3117,7 @@ if (quizRecordBar) {
 
 if (quizRankBackBtn) {
   quizRankBackBtn.addEventListener('click', () => {
-    setQuizRankingView(false);
+    setQuizPanelMode(quizPrevViewBeforeRank);
   });
 }
 
@@ -2975,11 +3125,16 @@ if (quizNewRunBtn) {
   quizNewRunBtn.addEventListener('click', () => {
     if (busy) return;
     quizFinishedState = false;
-    if (quizRankNameInput) quizRankNameInput.value = '';
     if (quizRankMsg) quizRankMsg.classList.add('hidden');
     if (quizFinalBanner) quizFinalBanner.classList.add('hidden');
-    setQuizRankingView(false);
-    void runTurn({ userMessage: 'Vamos começar o quiz da 23ª SNCT!', mode: 'chat', quizAction: 'start' });
+    const pName = quizActivePlayerName || String(quizRankNameInput?.value || '').trim() || currentVisitor?.name || '';
+    quizActivePlayerName = pName;
+    void runTurn({
+      userMessage: 'Vamos começar um novo desafio de 15 questões!',
+      mode: 'chat',
+      quizAction: 'restart',
+      quizPlayerName: pName,
+    });
   });
 }
 
@@ -3010,6 +3165,8 @@ if (quizRankForm) {
         quizRankMsg.textContent = data?.error || 'Não foi possível salvar no ranking agora.';
         return;
       }
+      quizActivePlayerName = name;
+      if (quizPlayerChip) quizPlayerChip.innerHTML = withIcon('adult', name, 'sb-icon-sm');
       rememberVisitorName(name);
       if (data.ranking) renderQuizRanking(data.ranking);
       quizRankMsg.classList.remove('hidden', 'error');
@@ -3186,6 +3343,7 @@ async function runTurn({
   quizAction = '',
   quizAnswerKey = '',
   quizQuestionId = '',
+  quizPlayerName = '',
 } = {}) {
   if (busy) return;
   busy = true;
@@ -3329,6 +3487,7 @@ async function runTurn({
         quizAction,
         quizAnswerKey,
         quizQuestionId,
+        quizPlayerName: quizPlayerName || quizActivePlayerName,
         cameraActive,
         sceneSummary: latestSceneSummary,
         cameraSnapshotBase64: liveSnapshotBase64,

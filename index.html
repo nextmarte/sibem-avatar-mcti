@@ -111,9 +111,9 @@
           <div class="quiz-header">
             <div class="quiz-badges">
               <span class="quiz-cat" id="quiz-cat" data-icon="quiz">Quiz 23ª SNCT</span>
-              <span class="quiz-progress" id="quiz-progress">1/15</span>
-              <span class="quiz-stars" id="quiz-stars" data-icon="star">0</span>
-              <span class="quiz-timer" id="quiz-timer">0.0s</span>
+              <span class="quiz-progress hidden" id="quiz-progress">1/15</span>
+              <span class="quiz-stars hidden" id="quiz-stars" data-icon="star">0/15</span>
+              <span class="quiz-timer hidden" id="quiz-timer">0.0s</span>
             </div>
             <div class="quiz-header-actions">
               <button
@@ -129,17 +129,55 @@
             </div>
           </div>
 
-          <div id="quiz-play-view" class="quiz-play-view">
-            <div id="quiz-record-bar" class="quiz-record-bar hidden"></div>
-            <div id="quiz-feedback" class="quiz-feedback hidden"></div>
-            <div id="quiz-question" class="quiz-question"></div>
-            <div id="quiz-options" class="quiz-options"></div>
-            <div class="quiz-footer">
-              <span class="quiz-hint" data-icon="mic">Fale ou clique na opção</span>
-              <button id="quiz-skip-btn" class="quiz-skip" type="button" data-icon="skip">Pular</button>
+          <!-- View 1: Lobby / Novo Participante -->
+          <div id="quiz-lobby-view" class="quiz-lobby-view hidden">
+            <div class="quiz-lobby-hero">
+              <strong>Desafio 23ª SNCT • 15 Questões</strong>
+              <p>Acerte o máximo no menor tempo para entrar no Top 10 de hoje! (Banco com 150 perguntas)</p>
+            </div>
+            <form id="quiz-lobby-form" class="quiz-lobby-form">
+              <label class="quiz-lobby-label" for="quiz-lobby-name">Nome ou apelido do participante</label>
+              <input
+                id="quiz-lobby-name"
+                class="quiz-rank-input quiz-lobby-input"
+                type="text"
+                maxlength="28"
+                placeholder="Ex.: Maria, João, Equipe UFF..."
+                autocomplete="off"
+              />
+              <button id="quiz-lobby-start-btn" class="btn btn-accent quiz-lobby-start" type="submit" data-icon="quiz">
+                Começar Desafio (15 questões)
+              </button>
+            </form>
+            <div class="quiz-lobby-top3">
+              <div class="quiz-lobby-top3-head">
+                <span data-icon="trophy">Pódio de Hoje</span>
+                <button id="quiz-lobby-rank-link" class="quiz-link-btn" type="button">Ver Top 10 →</button>
+              </div>
+              <div id="quiz-lobby-podium" class="quiz-rank-list quiz-podium-compact"></div>
             </div>
           </div>
 
+          <!-- View 2: Jogo Ativo -->
+          <div id="quiz-play-view" class="quiz-play-view hidden">
+            <div class="quiz-progress-track" aria-hidden="true">
+              <div id="quiz-progress-fill" class="quiz-progress-fill" style="width: 7%"></div>
+            </div>
+            <div class="quiz-player-strip">
+              <span id="quiz-player-chip" class="quiz-player-chip" data-icon="adult">Participante</span>
+              <span id="quiz-record-bar" class="quiz-record-bar hidden"></span>
+            </div>
+            <div id="quiz-feedback" class="quiz-feedback hidden"></div>
+            <div id="quiz-question" class="quiz-question"></div>
+            <div id="quiz-options" class="quiz-options"></div>
+            <div class="quiz-footer quiz-footer-actions">
+              <button id="quiz-skip-btn" class="quiz-skip" type="button" data-icon="skip" title="Trocar por outra pergunta">Pular</button>
+              <button id="quiz-restart-btn" class="quiz-skip" type="button" data-icon="restart" title="Reiniciar 15 questões para o mesmo participante">Reiniciar</button>
+              <button id="quiz-new-player-btn" class="quiz-skip quiz-skip-accent" type="button" data-icon="userPlus" title="Trocar para o próximo participante da fila">Novo Participante</button>
+            </div>
+          </div>
+
+          <!-- View 3: Ranking do Dia & Resultado Final 15/15 -->
           <div id="quiz-ranking-view" class="quiz-ranking-view hidden">
             <div id="quiz-final-banner" class="quiz-final-banner hidden"></div>
             <div class="quiz-rank-head">
@@ -160,10 +198,10 @@
             <div id="quiz-rank-msg" class="quiz-rank-msg hidden"></div>
             <div id="quiz-rank-list" class="quiz-rank-list"></div>
             <div class="quiz-footer">
-              <span class="quiz-hint">Limite: 15 questões • Desempate por tempo</span>
+              <button id="quiz-rank-back-btn" class="quiz-skip" type="button">Voltar</button>
               <div class="quiz-header-actions">
-                <button id="quiz-new-run-btn" class="quiz-rank-save hidden" type="button">Novo Desafio</button>
-                <button id="quiz-rank-back-btn" class="quiz-skip" type="button">Voltar ao Quiz</button>
+                <button id="quiz-new-run-btn" class="quiz-skip hidden" type="button" data-icon="restart">Jogar de Novo</button>
+                <button id="quiz-next-player-btn" class="quiz-rank-save" type="button" data-icon="userPlus">Novo Participante</button>
               </div>
             </div>
           </div>

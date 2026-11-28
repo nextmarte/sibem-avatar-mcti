@@ -53,10 +53,11 @@ image = (
             "DATA_ROOT": "/cache/checkpoints/ditto_pytorch",
             "DEFAULT_PORTRAIT": "/app/public/sibem.jpg",
             "GAZE_FPS_TARGET": "25",
-            "IDLE_FPS_TARGET": "14",
+            "IDLE_FPS_TARGET": "25",
+            "MAX_IN_FLIGHT_FRAMES": "32",
             "LIPSYNC_LEAD_SEC": "0.08",
             "STREAM_MAX_DIM": "512",
-            "STREAM_JPEG_QUALITY": "70",
+            "STREAM_JPEG_QUALITY": "72",
             "DITTO_SAMPLING_STEPS": "6",
             "PYTHONUNBUFFERED": "1",
         }

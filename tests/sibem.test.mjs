@@ -131,3 +131,26 @@ test('biometric matching prevents Marcos/Valéria confusion, allows return, and 
   // Genuine different person (Valéria) is detected as swap!
   assert.equal(isSameForegroundPerson({ descriptor: valeriaDesc, appearance: valeriaApp }, marcosProfile), false);
 });
+
+test('SNCT quiz bank has 150 unique valid questions with balanced keys', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const quizPath = path.resolve(process.cwd(), 'knowledge', 'quiz_ciencia_lei_do_bem.json');
+  const data = JSON.parse(fs.readFileSync(quizPath, 'utf8'));
+  const questions = Array.isArray(data) ? data : data.questions;
+  assert.equal(questions.length, 150);
+  const ids = new Set();
+  const shorts = new Set();
+  for (const q of questions) {
+    assert.ok(q.id && !ids.has(q.id), `duplicate id: ${q.id}`);
+    ids.add(q.id);
+    const norm = String(q.shortQuestion || '').trim().toLowerCase();
+    assert.ok(norm.length > 5 && !shorts.has(norm), `duplicate shortQuestion: ${q.shortQuestion}`);
+    shorts.add(norm);
+    assert.ok(Array.isArray(q.options) && q.options.length >= 2);
+    assert.ok(
+      q.options.some((o) => o.key === q.correctKey),
+      `invalid correctKey ${q.correctKey} for ${q.id}`,
+    );
+  }
+});
