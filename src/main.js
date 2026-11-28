@@ -515,11 +515,11 @@ function startBargeInWatch() {
     }
     const rms = Math.sqrt(sumSq / micTimeData.length);
     const now = Date.now();
-    // Calibrated for headset mic: ignores distant booth chatter & clicks, triggers cleanly on near-field speech
-    const bargeThreshold = Math.max(0.050, vadNoiseFloor * 3.0);
+    // Calibrated for headset mic in noisy booth: ignores "aham" & distant chatter, triggers on clear near-field speech
+    const bargeThreshold = Math.max(0.080, vadNoiseFloor * 3.5);
     if (rms >= bargeThreshold) {
       if (!bargeInSpeechStartMs) bargeInSpeechStartMs = now;
-      else if (now - bargeInSpeechStartMs >= 240) {
+      else if (now - bargeInSpeechStartMs >= 320) {
         triggerVoiceBargeIn(rms);
         return;
       }
